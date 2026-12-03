@@ -1,0 +1,20 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "OeisA302495.not_summable_inv_totientMultiplierSpectrum",
+    "OeisA302495.infinite_totientMultiplierSpectrum",
+    "OeisA302495.not_summable_inv_nontotients_least_totient_mul",
+    "OeisA302495.infinite_nontotients_least_totient_mul",
+    "OeisA302495.oeis_a302495",
+    "OeisA302495.exists_nontotient_least_totient_mul_iff",
+    "OeisA302495.not_summable_inv_odd_nontotients_least_totient_mul",
+    "OeisA302495.exists_odd_nontotient_least_totient_mul_iff"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "enable_nanoda": true
+}

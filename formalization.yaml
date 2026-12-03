@@ -1,0 +1,133 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "Least Totient Multipliers of Nontotients and Initial-Segment Rigidity for Euler's Totient Function (OEIS A302495)"
+  description: >-
+    Unconditional affirmative Lean 4 proof of Torlach Rush's 2018 conjecture on
+    OEIS A302495, with companion AMS LaTeX paper in paper/oeis_a302495.tex.
+    Proves that for every k >= 1 and M >= k, the set of positive even integers N
+    (with N = 2 mod 4) satisfying the exact initial-segment totient-multiplier
+    rigidity j * N in phi(N) <-> (k | j and j / k in phi(N)) for all 1 <= j <= M
+    has divergent reciprocal series over R and is infinite; deduces that for
+    every k > 1 the even nontotients with least positive totient multiplier k
+    have divergent reciprocal sum, together with the sharp iff characterizations
+    for both even nontotients (1 < k) and odd nontotients (0 < k and Even k,
+    also with divergent reciprocal sum).
+  authors:
+    - "Shubham Milind Phal"
+    - "Gemini (Google DeepMind)"
+  license: "Apache-2.0"
+  responsible_maintainers:
+    - "Shubham Milind Phal"
+
+classification:
+  arxiv: ["math.NT"]
+  msc2020: ["11A25", "11N36", "11N13", "11N64"]
+
+sources:
+  - title: "Least Totient Multipliers of Nontotients and Initial-Segment Rigidity for Euler's Totient Function"
+    authors:
+      - "Shubham Milind Phal"
+      - "Gemini (Google DeepMind)"
+    type: "original-proof"
+    location: "paper/oeis_a302495.tex"
+    relationship: "other"
+    note: "Original complete unconditional proof of initial-segment totient-multiplier rigidity with reciprocal divergence and affirmative resolution of Torlach Rush's OEIS A302495 conjecture (plus sharp even and odd nontotient iff characterizations) via Dirichlet prime-reciprocal divergence in a tailored Chinese Remainder Theorem progression, a self-contained two-dimensional Selberg sieve, and Chebyshev's primorial estimate, formalized in Lean 4 from four Mathlib imports with companion AMS LaTeX paper (paper/oeis_a302495.tex, paper/oeis_a302495.pdf)."
+    license: "Apache-2.0"
+    author_endorsement: "participated"
+  - title: "Sequence A302495 in The On-Line Encyclopedia of Integer Sequences"
+    authors:
+      - "Torlach Rush"
+    id: "https://oeis.org/A302495"
+    type: "website"
+    location: "OEIS Foundation Inc., https://oeis.org/A302495 (2018)"
+    relationship: "background"
+    note: "Defines a(n) as the least k such that k * A005277(n) is a term of A002202 (Euler totient values) and states the conjecture that every k > 1 eventually appears in the sequence."
+    license: "unknown"
+    author_endorsement: "not-contacted"
+  - title: "Some remarks on Euler's phi function"
+    authors:
+      - "Paul Erdos"
+    type: "paper"
+    location: "Acta Arithmetica 4 (1958), no. 1, 10-19 (doi:10.4064/aa-4-1-10-19)"
+    relationship: "background"
+    note: "Classical precursor proving via sieve methods that infinitely many totient values m satisfy j * m not in phi(N) for all nontotients j <= s (Theorem 4)."
+    license: "unknown"
+    author_endorsement: "not-contacted"
+
+automation:
+  methods:
+    - method: "agent"
+      models:
+        - "Gemini"
+      framework: "Google DeepMind multi-agent proving harness"
+      tool_setup: "Gemini multi-agent system performing CRT-plus-Selberg-sieve proof discovery, self-contained Lean 4 formalization over four Mathlib modules, independent referee and comparator verification, and companion AMS LaTeX paper authoring."
+      cost:
+        spend_usd: "not tracked"
+        hardware: "cloud compute"
+      prompting_notes: "Problem sourced from Torlach Rush's conjecture on OEIS A302495 (2018); formalized directly over four Mathlib imports without sorry, decide, native_decide, heartbeat overrides, or custom axioms, and audited independently."
+  spend_usd: "not tracked"
+  notes: "Human author directed problem selection, prior-art verification, and submission review; Gemini agents discovered the CRT single-prime blocking congruence, the self-contained two-dimensional Selberg sieve and dyadic totient-preimage bound, and the discrete harmonic-averaging Dirichlet reciprocal divergence proof, wrote OeisA302495.lean, and prepared paper/oeis_a302495.tex."
+
+fidelity:
+  divergences: >-
+    None. Nat.totient is Euler's totient function phi (with phi(0) = 0, which
+    cannot equal any positive j * N); IsNontotient N encodes membership in OEIS
+    A005277 (0 < N, Even N, and no m : Nat with phi(m) = N); IsTotientValue t
+    encodes membership in phi(Nat) (coinciding with OEIS A002202 for all t > 0);
+    IsLeast {j : Nat | 0 < j and IsTotientValue (j * N)} k encodes the exact
+    least positive totient multiplier of N; and reciprocal divergence is stated
+    as not Summable (fun N => (1 : R) / (N.1 : R)).
+
+review:
+  status: "self-assessed"
+  reviewers:
+    - "Shubham Milind Phal"
+  notes: "Verified via the Lean 4 kernel and comparator across all eight exported theorems (zero sorry, zero decide or native_decide, zero maxHeartbeats overrides, depending solely on propext, Classical.choice, and Quot.sound), independent exact computation of initial terms of OEIS A302495, minimal witnesses for k = 2..16, and the minimal counterexample to the OEIS A067005 formula claim, and programmatic declaration-level alignment and citation verification against paper/oeis_a302495.tex."
+
+alignment:
+  namespace: "OeisA302495"
+  statements:
+    - source: "Theorem 1.3 (paper/oeis_a302495.tex); reciprocal divergence of positive even integers with rigid (k, M)-totient-multiplier spectrum"
+      lean: "OeisA302495.not_summable_inv_totientMultiplierSpectrum"
+      module: "OeisA302495"
+      status: "proved"
+      note: "Proves that for all 0 < k and k <= M, the reciprocals 1 / N over {N : Nat // HasTotientMultiplierSpectrum k M N} are not summable over R."
+    - source: "Theorem 1.3 (paper/oeis_a302495.tex); infinitude of positive even integers with rigid (k, M)-totient-multiplier spectrum"
+      lean: "OeisA302495.infinite_totientMultiplierSpectrum"
+      module: "OeisA302495"
+      status: "proved"
+      note: "Proves {N : Nat | HasTotientMultiplierSpectrum k M N}.Infinite for all 0 < k and k <= M."
+    - source: "Theorem 1.4 (paper/oeis_a302495.tex); reciprocal divergence of even nontotients with prescribed least positive totient multiplier k > 1"
+      lean: "OeisA302495.not_summable_inv_nontotients_least_totient_mul"
+      module: "OeisA302495"
+      status: "proved"
+      note: "Proves that for every k > 1, the reciprocals 1 / N over even nontotients N with least positive totient multiplier k are not summable over R."
+    - source: "Theorem 1.4 (paper/oeis_a302495.tex); infinitude of even nontotients with prescribed least positive totient multiplier k > 1"
+      lean: "OeisA302495.infinite_nontotients_least_totient_mul"
+      module: "OeisA302495"
+      status: "proved"
+      note: "Proves that for every k > 1 there are infinitely many even nontotients N whose least positive totient multiplier is k."
+    - source: "Corollary 1.5 (paper/oeis_a302495.tex); affirmative resolution of Torlach Rush's conjecture on OEIS A302495"
+      lean: "OeisA302495.oeis_a302495"
+      module: "OeisA302495"
+      status: "proved"
+      note: "Proves that for every k > 1 there exists an even nontotient N such that IsLeast {j : Nat | 0 < j and IsTotientValue (j * N)} k."
+    - source: "Corollary 1.5 (paper/oeis_a302495.tex); sharp necessary and sufficient condition (1 < k) for least positive totient multipliers of even nontotients"
+      lean: "OeisA302495.exists_nontotient_least_totient_mul_iff"
+      module: "OeisA302495"
+      status: "proved"
+      note: "Proves that an even nontotient N has least positive totient multiplier k if and only if 1 < k."
+    - source: "Theorem 1.6 (paper/oeis_a302495.tex); reciprocal divergence of odd nontotients with prescribed positive even least totient multiplier"
+      lean: "OeisA302495.not_summable_inv_odd_nontotients_least_totient_mul"
+      module: "OeisA302495"
+      status: "proved"
+      note: "Proves that for every positive even k, the reciprocals 1 / N over odd nontotients N with least positive totient multiplier k are not summable over R."
+    - source: "Theorem 1.6 (paper/oeis_a302495.tex); sharp necessary and sufficient condition (0 < k and Even k) for least positive totient multipliers of odd nontotients"
+      lean: "OeisA302495.exists_odd_nontotient_least_totient_mul_iff"
+      module: "OeisA302495"
+      status: "proved"
+      note: "Proves that an odd nontotient N has least positive totient multiplier k if and only if 0 < k and Even k."
+
+acknowledgements: "Built with Lean 4 and Mathlib by the mathlib community. Sequence A302495 and its surjectivity conjecture introduced by Torlach Rush in The On-Line Encyclopedia of Integer Sequences (2018)."

@@ -1,0 +1,1645 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage[margin=1in]{geometry}
+\usepackage[expansion=false]{microtype}
+\usepackage[hidelinks,hypertexnames=false]{hyperref}
+
+\emergencystretch=1.5em
+\raggedbottom
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{conjecture}[theorem]{Conjecture}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\numberwithin{equation}{section}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\cA}{\mathcal{A}}
+\newcommand{\cB}{\mathcal{B}}
+\newcommand{\cC}{\mathcal{C}}
+\newcommand{\cF}{\mathcal{F}}
+\newcommand{\cN}{\mathcal{N}}
+\newcommand{\cO}{\mathcal{O}}
+\newcommand{\cQ}{\mathcal{Q}}
+\newcommand{\cS}{\mathcal{S}}
+\newcommand{\cU}{\mathcal{U}}
+\newcommand{\cV}{\mathcal{V}}
+\newcommand{\cW}{\mathcal{W}}
+\newcommand{\cY}{\mathcal{Y}}
+\newcommand{\cZ}{\mathcal{Z}}
+\newcommand{\one}{\mathbf{1}}
+\newcommand{\lcm}{\mathop{\mathrm{lcm}}}
+\newcommand{\lu}{\char`\_\allowbreak}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\leandecl}[2]{\texttt{#1} (\texttt{L#2})}
+
+\title[Least Totient Multipliers and Initial-Segment Rigidity]{Least Totient Multipliers of Nontotients and\\Initial-Segment Rigidity for Euler's Totient Function}
+
+\author{Shubham Milind Phal}
+\author{Gemini (Google DeepMind)}
+
+\subjclass[2020]{Primary 11A25; Secondary 11N36, 11N13, 11N64}
+\keywords{Euler's totient function, nontotients, OEIS A302495, totient multipliers, initial-segment rigidity, Selberg sieve, primes in arithmetic progressions, Lean 4 formalization}
+
+\begin{document}
+
+\begin{abstract}
+Let $\varphi$ denote Euler's totient function and $\cV = \varphi(\N)$ its
+range (with $\varphi(0) = 0$ and $\cV_+ = \varphi(\Z_{\ge 1})$). A positive
+even integer $N$ is called an (even) \emph{nontotient} (OEIS A005277) if
+$N \notin \cV$. For each even nontotient $N$, define its \emph{least totient
+multiplier} $\mu_\varphi(N) = \min\{j \in \Z_{\ge 1} : j N \in \cV\}$
+(OEIS A302495, introduced by Torlach Rush in 2018). Rush conjectured that
+every integer $k > 1$ occurs as $\mu_\varphi(N)$ for some even nontotient $N$.
+
+We prove Rush's conjecture unconditionally in a strengthened structural and
+analytic form. For every pair of integers $k \ge 1$ and $M \ge k$, let
+$\cS(k, M)$ denote the set of positive even integers $N$ whose
+totient-multiplier pattern on $\{1, \dots, M\}$ obeys the exact rigidity
+equivalence
+\[
+  j N \in \cV \iff \bigl(k \mid j \;\text{ and }\; j/k \in \cV\bigr)
+  \qquad (1 \le j \le M).
+\]
+We prove that the subset $\{N \in \cS(k, M) : N \equiv 2 \pmod{4}\}$, and
+hence $\cS(k, M)$ itself, has divergent reciprocal series
+$\sum_{N \in \cS(k, M)} 1/N = +\infty$ and is therefore infinite.
+Specializing to $M = k$ for any $k > 1$ yields $\sum 1/N = +\infty$ over all
+even nontotients $N$ with $\mu_\varphi(N) = k$, giving the sharp
+characterization that $k \in \N$ is the least totient multiplier of an even
+nontotient if and only if $k > 1$. Via the halving map $N' \mapsto N'/2$ on
+$\{N' \in \cS(r, r) : N' \equiv 2 \pmod{4},\; N' > 2\}$, we further show that
+$k \in \N$ is the least totient multiplier of an odd nontotient if and only if
+$k$ is positive and even, again with divergent reciprocal sum. Our proof
+combines Dirichlet's prime-reciprocal divergence in a tailored Chinese
+Remainder Theorem progression with an elementary self-contained
+two-dimensional Selberg sieve and Chebyshev's primorial bound, and we also
+record the minimal counterexample ($n = 81$, $N = 436$) refuting a conjectured
+formula linking OEIS A302495 to OEIS A067005. Every theorem and intermediate
+estimate is formally verified in Lean~4 from only four foundational Mathlib
+modules.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}\label{sec:intro}
+
+\subsection{The problem and its arithmetic background}\label{subsec:bg}
+
+Let $\varphi : \Z_{\ge 1} \to \Z_{\ge 1}$ be Euler's totient function, defined
+by $\varphi(m) = |\{a \in \{1, \dots, m\} : \gcd(a, m) = 1\}|$ and extended to
+$\N = \Z_{\ge 0}$ by the standard convention $\varphi(0) = 0$. The set of
+positive \emph{totient values} (OEIS A002202) is
+\[
+  \cV_+ = \{\varphi(m) : m \in \Z_{\ge 1}\}
+  = \{1, 2, 4, 6, 8, 10, 12, 16, 18, 20, 22, 24, 28, \dots\},
+\]
+and we write $\cV = \{\varphi(m) : m \in \N\} = \{0\} \cup \cV_+$. For every
+positive integer $t$, membership $t \in \cV$ coincides with $t \in \cV_+$.
+Since $\varphi(1) = \varphi(2) = 1$ and $\varphi(m)$ is even for all
+$m \ge 3$, every odd integer $N > 1$ trivially lies outside $\cV$. The
+nontrivial complement of $\cV_+$ therefore consists of the positive even
+integers not in $\cV$, the \emph{(even) nontotients} (OEIS A005277):
+\[
+  \cN_{\mathrm{ev}}
+  = \{N \in \Z_{\ge 1} : 2 \mid N \;\text{ and }\; N \notin \cV\}
+  = \{14, 26, 34, 38, 50, 62, 68, 74, 76, 86, \dots\}.
+\]
+
+The distribution of $\cV_+$ and $\cN_{\mathrm{ev}}$ has been a cornerstone of
+multiplicative number theory since Pillai~\cite{Pi29} proved that
+$V(x) = |\cV_+ \cap [1, x]| = o(x)$ (so almost all positive even integers are
+nontotients), Erd\H{o}s~\cite{Er35} established
+$V(x) = x (\log x)^{-1 + o(1)}$, and Ford~\cite{Fo98a,Fo98b} determined the
+exact order of magnitude of $V(x)$ (see also~\cite{Fo99,SC04} and subsequent
+refinements on multiplicative and additive patterns in $\cV_+$ such
+as~\cite{BFLPS05,Po19}). On the complementary side, Schinzel~\cite{Sc56},
+Sierpi\'nski (see~\cite{Sc56,Zh93}), and Zhang~\cite{Zh93} constructed explicit
+families of even nontotients of the form $2^a m$ and $2 p$ (with parallel
+results for noncototients in~\cite{BS95,FL00} and for Schemmel nontotients
+in~\cite{De14}).
+
+Although a nontotient $N$ itself is excluded from $\cV$, every positive integer
+$N$ has infinitely many positive multiples in $\cV$: indeed, by Dirichlet's
+theorem on primes in arithmetic progressions~\cite{Di37}, any prime
+$p \equiv 1 \pmod{N}$ yields $\varphi(p) = p - 1 = j N \in \cV$ with
+$j = (p - 1)/N \ge 1$. It is therefore natural to measure the multiplicative
+distance from a nontotient $N$ to $\cV$ by its least positive multiplier into
+$\cV$. Writing $N_1 < N_2 < N_3 < \cdots$ for the increasing enumeration of
+$\cN_{\mathrm{ev}}$, Torlach Rush introduced in June 2018 the sequence
+OEIS A302495~\cite{Ru18},
+\[
+  a(n) = \mu_\varphi(N_n), \qquad
+  \mu_\varphi(N) = \min\{j \in \Z_{\ge 1} : j N \in \cV\},
+\]
+which begins $2, 2, 3, 5, 2, 5, 2, 2, 3, 2, 2, 3, 2, 2, 6, 3, 3, 2, 4, 2,
+\dots$ (for instance, $N_1 = 14$ has $2 \cdot 14 = 28 = \varphi(29)$, giving
+$a(1) = 2$; $N_3 = 34$ has $2 \cdot 34 = 68 \notin \cV$ and
+$3 \cdot 34 = 102 = \varphi(103)$, giving $a(3) = 3$; and $N_4 = 38$ has
+$38, 76, 114, 152 \notin \cV$ and $5 \cdot 38 = 190 = \varphi(191)$, giving
+$a(4) = 5$). Rush posed the following conjecture.
+
+\begin{conjecture}[{\cite{Ru18}}]\label{conj:rush}
+Every integer $k > 1$ eventually appears in OEIS A302495; equivalently, for
+every integer $k > 1$, there exists an even nontotient $N \in \cN_{\mathrm{ev}}$
+such that $k N \in \cV$ and $j N \notin \cV$ for all $1 \le j < k$.
+\end{conjecture}
+
+The closest classical theorem in the literature is Theorem~4 of
+Erd\H{o}s~\cite{Er58} (answering a problem of Schinzel~\cite{Sc56}): for every
+fixed $s \ge 1$, Erd\H{o}s showed that there exist infinitely many
+\emph{totient} values $m \in \cV_+$ such that $j m \notin \cV$ for all
+nontotients $j \le s$ (and, taking $m = p - 1$, that for most primes $p$ and
+all $1 \le j \le s$, one has $j(p - 1) \in \cV$ if and only if $j \in \cV$;
+notice that for every $m \in \cV_+$ and every $j \in \cV_+$ such as $j = 2$,
+the multiple $2 m$ is realized for primes $m + 1 = p > 3$ as
+$\varphi(3 p) = 2(p - 1)$). By contrast, Conjecture~\ref{conj:rush} requires
+$N$ itself to be a \emph{nontotient} and requires \emph{all} intermediate
+multiples $N, 2N, \dots, (k - 1)N$---including totient multiples such as
+$2N, 4N, 6N$---to miss $\cV$ simultaneously, while forcing $k N$ to land in
+$\cV$ on cue.
+
+\subsection{Main results}\label{subsec:main}
+
+Whenever $k N \in \cV$ is realized via a large prime $p = k N + 1$ as
+$k N = p - 1 = \varphi(p)$, every multiple $j = s k$ with $s \in \cV_+$
+automatically satisfies $j N = s(p - 1) = \varphi(a_s p) \in \cV$, where
+$\varphi(a_s) = s$ and $p > a_s$. Thus, for any cutoff $M \ge k$, the smallest
+subset of $\{1, \dots, M\}$ that $\{j \in \{1, \dots, M\} : j N \in \cV\}$ can
+possibly equal (once $k N = p - 1$ for a large prime $p$) is
+$\{j \in \{1, \dots, M\} : k \mid j \text{ and } j/k \in \cV\}$. Our first main
+theorem proves that this minimal initial-segment multiplier pattern is achieved
+on a set of even integers $N$ (indeed, with $N \equiv 2 \pmod{4}$) having
+divergent reciprocal sum, for \emph{every} $k \ge 1$ and \emph{every}
+$M \ge k$.
+
+\begin{definition}[Nontotients, totient values, and rigid multiplier spectra]\label{def:main}
+See \leandecl{IsNontotient}{56}, \leandecl{IsTotientValue}{60}, and
+\leandecl{HasTotientMultiplierSpectrum}{65}. For $N, t, k, M \in \N$:
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+  \item \code{IsNontotient N} holds if $0 < N$, $N$ is even, and there is no
+    $m \in \N$ with $\varphi(m) = N$.
+  \item \code{IsTotientValue t} holds if there exists $m \in \N$ with
+    $\varphi(m) = t$ (that is, $t \in \cV$).
+  \item \code{HasTotientMultiplierSpectrum k M N} holds if $0 < N$, $N$ is
+    even, and for every $j \in \N$ with $1 \le j \le M$,
+    \begin{equation}\label{eq:rigidity}
+      j N \in \cV \iff \bigl(k \mid j \;\text{ and }\; j/k \in \cV\bigr).
+    \end{equation}
+    We write $\cS(k, M) = \{N \in \N :
+    \code{HasTotientMultiplierSpectrum}\ k\ M\ N\}$ and
+    $\cS_2(k, M) = \{N \in \cS(k, M) : N \equiv 2 \pmod{4}\}$.
+\end{enumerate}
+\end{definition}
+
+\begin{theorem}[Initial-segment totient-multiplier rigidity with reciprocal divergence]\label{thm:spectrum}
+For all integers $k \ge 1$ and $M \ge k$, the series of reciprocals over
+$\cS_2(k, M)$, and hence over $\cS(k, M)$, diverges:
+\[
+  \sum_{N \in \cS_2(k, M)} \frac{1}{N} = +\infty
+  \qquad \text{and} \qquad
+  \sum_{N \in \cS(k, M)} \frac{1}{N} = +\infty.
+\]
+In particular, the set $\cS(k, M)$ is infinite. Formally established as
+\leandecl{not\lu summable\lu inv\lu totient\allowbreak Multiplier\allowbreak Spectrum}{4427}
+and \leandecl{infinite\lu totient\allowbreak Multiplier\allowbreak Spectrum}{4434}.
+\end{theorem}
+
+For $k = 1$ and any $M \ge 1$, Theorem~\ref{thm:spectrum} recovers (with
+reciprocal divergence and $N \equiv 2 \pmod{4}$) an infinite family of even
+totients $N \in \cV_+$ satisfying $j N \in \cV \iff j \in \cV$ for all
+$1 \le j \le M$, in the spirit of Erd\H{o}s~\cite[Theorem~4]{Er58}. For $k > 1$
+and any $M \ge k$, every $N \in \cS(k, M)$ satisfies $N \in \cN_{\mathrm{ev}}$
+(taking $j = 1$, since $k \nmid 1$), $\mu_\varphi(N) = k$ (since $k \nmid j$
+for $1 \le j < k$, while $k \mid k$ and $k/k = 1 = \varphi(1) \in \cV$), and
+simultaneously prescribes the totient status of every further multiple
+$(k + 1)N, \dots, M N$. Specializing to $M = k$ resolves
+Conjecture~\ref{conj:rush} in quantitative reciprocal-divergent form.
+
+\begin{theorem}[Reciprocal divergence and infinitude for OEIS A302495]\label{thm:even-div}
+For every integer $k > 1$, let
+$\cW_{\mathrm{ev}}(k) = \{N \in \cN_{\mathrm{ev}} : \mu_\varphi(N) = k\}$. Then
+\[
+  \sum_{N \in \cW_{\mathrm{ev}}(k)} \frac{1}{N} = +\infty,
+\]
+and in particular $\cW_{\mathrm{ev}}(k)$ is infinite. Formally proved as
+\leandecl{not\lu summable\lu inv\lu nontotients\lu least\lu totient\lu mul}{4458}
+and
+\leandecl{infinite\lu nontotients\lu least\lu totient\lu mul}{4466}.
+\end{theorem}
+
+\begin{corollary}[Affirmative solution of Conjecture~\ref{conj:rush} and sharp even characterization]\label{cor:even-iff}
+Every integer $k > 1$ is the least positive integer $j$ with $j N \in \cV$ for
+some even nontotient $N \in \cN_{\mathrm{ev}}$. Moreover, for any $k \in \N$,
+there exists $N \in \cN_{\mathrm{ev}}$ with
+$k = \min\{j \in \Z_{\ge 1} : j N \in \cV\}$ if and only if $k > 1$. Formally
+proved as \leandecl{oeis\lu a302495}{4476} and
+\leandecl{exists\lu nontotient\lu least\lu totient\lu mul\lu iff}{4482}.
+\end{corollary}
+
+Finally, because Theorem~\ref{thm:spectrum} constructs witnesses in
+$\cS_2(r, r)$ with exact $2$-adic valuation $v_2(N') = 1$ for every $r \ge 1$
+(including $r = 1$), setting $N = N'/2$ produces odd nontotients with
+prescribed least totient multiplier $k = 2r$ without requiring a separate sieve
+argument, establishing the complete parity counterpart for odd nontotients
+$\cN_{\mathrm{odd}} = \{N \in \Z_{\ge 1} : 2 \nmid N \text{ and } N \notin \cV\}
+= \{2 m + 1 : m \ge 1\}$.
+
+\begin{theorem}[Sharp characterization and reciprocal divergence for odd nontotients]\label{thm:odd}
+For any $k \in \N$, there exists an odd nontotient $N \in \cN_{\mathrm{odd}}$
+with $k = \min\{j \in \Z_{\ge 1} : j N \in \cV\}$ if and only if $k > 0$ and
+$k$ is even. Furthermore, for every positive even integer $k$, the set
+$\cW_{\mathrm{odd}}(k) = \{N \in \cN_{\mathrm{odd}} : \mu_\varphi(N) = k\}$
+satisfies
+\[
+  \sum_{N \in \cW_{\mathrm{odd}}(k)} \frac{1}{N} = +\infty,
+\]
+and is therefore infinite. Formally established in Lean~4 as the theorems
+\leandecl{not\lu summable\lu inv\lu odd\lu nontotients\lu least\lu totient\lu mul}{4501}
+and
+\leandecl{exists\lu odd\lu nontotient\lu least\lu totient\lu mul\lu iff}{4560}.
+\end{theorem}
+
+\subsection{Strategy and structure of the proof}\label{subsec:strategy}
+
+Fix integers $k \ge 1$ and $M \ge k$, and define the forbidden multiplier set
+$\cF = \{j \in \{1, \dots, M\} : \neg(k \mid j \text{ and } j/k \in \cV)\}$. We
+seek primes $p$ of the form
+\[
+  p = k N + 1 = 2 k M_0 + 1, \qquad N = 2 M_0, \qquad M_0 \text{ odd},
+\]
+such that $j N = 2 j M_0 \notin \cV$ for every $j \in \cF$. Once $p$ also
+exceeds pre-selected witnesses $a_s \ge 1$ ($\varphi(a_s) = s$) for every
+totient $s \in \{1, \dots, M\}$, coprimality $\gcd(a_s, p) = 1$ yields
+$\varphi(a_s p) = s(p - 1) = (s k) N \in \cV$ for all permitted multipliers
+$j = s k \le M$, so $N = (p - 1)/k$ automatically belongs to $\cS_2(k, M)$.
+
+The constraint $p \equiv 2 k + 1 \pmod{4 k}$ controls the $2$-adic valuation of
+any putative equation $\varphi(x) = 2 j M_0$ ($j \in \cF$,
+$x = 2^\varepsilon x_{\mathrm{odd}}$ with $x_{\mathrm{odd}}$ odd). Letting
+$B = \lfloor \log_2 M \rfloor + 1$ so that $2 M < 2^{B+1}$, oddness of $M_0$
+forces $v_2(2 j M_0) \le B$. Writing $S$ for the set of odd prime factors of
+$x_{\mathrm{odd}}$, each $q \in S$ contributes an even factor $q - 1$ to
+$\varphi(x_{\mathrm{odd}})$, so $1 \le |S| \le B$ (once $M_0 > 1$, which
+excludes $S = \emptyset$) and $\varepsilon \le B + 1$.
+
+Now consider a bad prime $p \in (2^{n-1}, 2^n]$ (for sufficiently large $n$) in
+our progression admitting $\varphi(x) = 2 j M_0$ for some $j \in \cF$. Let
+$e_q = v_q(x_{\mathrm{odd}}) \ge 1$ for $q \in S$ and $q_{\max} = \max S$. Four
+mutually exclusive regimes arise:
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+  \item \emph{High prime-power divisor ($\exists q \in S$ with $e_q \ge 2$ and
+    $q^{e_q - 1} > n^6$).} Writing $2 j M_0 = (q - 1) q^{e_q - 1} W$ with
+    $1 \le W \le 2 M 2^n / q^{e_q}$, the quadruple $(j, q, e_q, W)$ determines
+    $p$ uniquely. Splitting $q$ across the three regimes $[3, n^3]$,
+    $[n^3 + 1, n^6]$, and $(n^6, 2 M 2^n]$ shows directly that the number of
+    such primes $p \in (2^{n-1}, 2^n]$ is at most $8 M^2 \cdot 2^n / n^2$.
+  \item \emph{Smooth largest prime factor ($q^{e_q - 1} \le n^6$ for all
+    $q \in S$, and $q_{\max} \le 2^{\lfloor n/(2B) \rfloor}$).}
+    Multiplicativity gives
+    $2 j M_0 \le 2^B (2^{\lfloor n/(2B) \rfloor} n^6)^B \le
+    2^B n^{6B} 2^{\lfloor n/2 \rfloor} < \lfloor 2^{n-1}/k \rfloor$, leaving
+    \emph{zero} primes for large $n$. Simultaneously, once
+    $n^6 \le 2^{\lfloor n/(2B) \rfloor}$, any remaining configuration must
+    satisfy $q_{\max} > 2^{\lfloor n/(2B) \rfloor}$ and hence
+    $e_{q_{\max}} = 1$ (since $e_{q_{\max}} \ge 2$ would imply
+    $q_{\max} \le q_{\max}^{e_{q_{\max}} - 1} \le n^6 \le
+    2^{\lfloor n/(2B) \rfloor}$).
+  \item \emph{Single odd prime with exponent $1$ ($|S| = 1$ and
+    $e_{q_{\max}} = 1$).} Here $2^a (q_{\max} - 1) = 2 j M_0$ for some
+    $a \ge 0$. Writing $q_{\max} - 1 = 2 h$ and using that $M_0$ is odd gives
+    $2^a \mid j$; putting $c = j / 2^a$, we find the exact linear identity
+    \[
+      k q_{\max} = c(p - 1) + k.
+    \]
+    Crucially, $c \ne k$: if $c = k$, then $j = 2^a k$ with
+    $j/k = 2^a = \varphi(2^{a+1}) \in \cV$, contradicting $j \in \cF$.
+    Collecting the finite set $\cC$ of all such quotients $c = j / 2^a$
+    ($j \in \cF$, $2^a \mid j$) and selecting distinct auxiliary primes
+    $s_c > \max(4k, M)$, we refine the congruence $p \equiv 2k + 1 \pmod{4k}$
+    via the Chinese Remainder Theorem to a single coprime residue class
+    $p \equiv p_0 \pmod{D}$ ($D = 4k \prod_{c \in \cC} s_c$) satisfying
+    $p_0 \equiv (c - k) c^{-1} \pmod{s_c}$ for every $c \in \cC$. Since
+    $1 \le c \le M < s_c$, $1 \le k < 4k < s_c$, and $c \ne k$, every residue
+    $(c - k) c^{-1}$ is nonzero modulo $s_c$, so $\gcd(p_0, D) = 1$. Then
+    $s_c \mid c(p - 1) + k = k q_{\max}$ and $s_c > k$ force the prime equality
+    $q_{\max} = s_c$, whence $p \le k s_c + 1$, again leaving \emph{zero}
+    primes once $2^{n-1} \ge k \max_{c \in \cC} s_c + 1$.
+  \item \emph{Multi-prime linear-pair regime ($2 \le |S| \le B$,
+    $e_{q_{\max}} = 1$, and $q_{\max} > 2^{\lfloor n/(2B) \rfloor}$).}
+    Factoring $x = y q_{\max}$ with $\gcd(y, q_{\max}) = 1$ and setting
+    $U = \varphi(y)$ gives $U(q_{\max} - 1) = 2 j M_0$. Because $y$ still has
+    at least one odd prime factor (as $|S| \ge 2$), $U \ge 2$ is even. Writing
+    $U = 2 u$, $g = \gcd(j, u)$, $j' = j/g$, and $u' = u/g$, coprimality and
+    the oddness of $M_0$ force $M_0 = u' w$ with $w$ odd and $j' = 2 d$ even
+    ($d \ge 1$), producing the simultaneous prime pair
+    \[
+      q_{\max} = 2 d w + 1, \qquad p = 2 A w + 1 \qquad (A = k u'),
+    \]
+    with $1 \le w \le S_{j, U} = \lfloor 2^n / (2 A) \rfloor$ and
+    $S_{j, U} \ge \lfloor 2^{\lfloor n/(2B) \rfloor} / (2 M) \rfloor$. The
+    non-degeneracy condition $d \ne A$ holds without exception: if
+    $d = A = k u'$, then $j = g j' = 2 g k u' = 2 k u = k U$, so $k \mid j$ and
+    $j/k = U = \varphi(y) \in \cV$, contradicting $j \in \cF$. Applying a
+    self-contained elementary two-dimensional Selberg sieve~\cite{Se47} at
+    level $z = 2^{\lfloor n/(20 B) \rfloor}$ bounds the number of $w$ for each
+    pair $(j, U)$ by $O_{k, M}(2^n (\log n + 2)^8 / (n^2 U))$, where the factor
+    $(\log n + 2)^8$ absorbs the singular-series loss from small prime divisors
+    of the discriminant $\Delta = d A |d - A| \le 2^{4n}$ via Chebyshev's
+    primorial bound $\prod_{p \le m} p \le 4^m$. Summing
+    $1/U \le \sum_{\varphi(y) = U} 1/\varphi(y)$ over integers $y$ with at most
+    $B - 1$ odd prime factors (all at most $2^{2n}$) contributes an additional
+    $O_B((\log n + 2)^B)$, yielding a total bad-prime count in $(2^{n-1}, 2^n]$
+    of $O_{k, M}(2^n (\log n + 2)^{B+8} / n^2)$.
+\end{enumerate}
+
+Dividing by $2^{n-1}$ and summing over $n \ge n_0$ shows that
+$\sum_{p \text{ bad}} 1/p < \infty$, since
+$(\log n + 2)^{B+8} / n^2 = O_B(n^{-3/2})$. Meanwhile, Dirichlet's theorem in
+quantitative reciprocal form gives $\sum_{p \equiv p_0 \pmod{D}} 1/p = +\infty$
+(deduced from the pole lower bound for the Dirichlet $L$-series of
+$\Lambda \cdot \one_{n \equiv p_0 \pmod{D}}$ at $s = 1^+$ by a short discrete
+harmonic-averaging argument avoiding all measure theory and integration).
+Consequently the remaining good primes satisfy
+$\sum_{p \text{ good}} 1/p = +\infty$, and the injective map
+$p \mapsto N = (p - 1)/k \in \cS_2(k, M)$ obeys $1/N \ge 1/p$, proving
+$\sum_{N \in \cS_2(k, M)} 1/N = +\infty$.
+
+The remainder of the paper is organized as follows.
+Section~\ref{sec:elem} establishes the elementary analytic inequalities,
+Chebyshev's dyadic prime-reciprocal estimates, and the discrete
+harmonic-averaging proof of Dirichlet's prime-reciprocal divergence.
+Section~\ref{sec:selberg} develops the self-contained two-dimensional Selberg
+sieve with explicit constants for simultaneous prime values of
+$(2 d s + 1, 2 A s + 1)$. Section~\ref{sec:rigidity} proves the high
+prime-power bound, the odd-restricted totient reciprocal bound, the Chinese
+Remainder Theorem construction, the dyadic bad-prime estimate, and
+Theorems~\ref{thm:spectrum}, \ref{thm:even-div}, and~\ref{thm:odd} together
+with Corollary~\ref{cor:even-iff}. Section~\ref{sec:comp} presents verified
+numerical witnesses, refutes the conjectured OEIS A067005 formula on
+OEIS A302495, and discusses open quantitative problems.
+Section~\ref{sec:lean} documents the Lean~4 formalization.
+
+\section{Elementary Prime-Reciprocal Estimates and Dirichlet Divergence}\label{sec:elem}
+
+Throughout, $\log$ denotes the natural logarithm on $(0, \infty)$ (with
+Mathlib's convention $\log 0 = 0$ on $\R$, never invoked at $0$ in any
+nontrivial inequality below), $p$ and $q$ denote prime numbers, and
+$\N = \{0, 1, 2, \dots\}$.
+
+\subsection{Logarithmic, harmonic, and Chebyshev primorial bounds}\label{subsec:log}
+
+We collect the explicit elementary bounds used throughout
+Sections~\ref{sec:elem}--\ref{sec:rigidity}. All of them follow directly from
+the convexity inequality $1 + x \le e^x$ ($x \in \R$), its logarithmic
+counterpart $\log y \le y - 1$ ($y > 0$), and Chebyshev's primorial inequality
+$\prod_{p \le m} p \le 4^m$.
+
+\begin{lemma}[Elementary series and harmonic inequalities]\label{lem:harmonic}
+See \leandecl{half\lu le\lu log\lu two}{71},
+\leandecl{log\lu two\lu le\lu one}{85},
+\leandecl{one\lu le\lu log\lu of\lu three\lu le}{89},
+\leandecl{log\lu succ\lu le\lu harmonic}{124},
+\leandecl{harmonic\lu le\lu one\lu add\lu log}{147},
+\leandecl{sum\lu inv\lu mul\lu sqrt\lu le}{176}, and
+\leandecl{summable\lu log\lu pow\lu div\lu sq}{224}.
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+  \item $1/2 \le \log 2 \le 1$, and $1 \le \log n$ for every integer $n \ge 3$.
+  \item For every $N \in \N$, $\log(N + 1) \le \sum_{j=1}^N 1/j$; for every
+    integer $N \ge 1$, $\sum_{j=1}^N 1/j \le 1 + \log N$.
+  \item For every $N \in \N$, $\sum_{a=1}^N 1/(a \sqrt{a}) \le 3$.
+  \item For every $L \in \N$, the series
+    $\sum_{n=1}^\infty (\log n + 2)^L / n^2$ converges.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) Applying $1 + x \le e^x$ at $x = -1/2$ gives $1/2 \le e^{-1/2}$, so
+$e^{1/2} \le 2$ and $1/2 \le \log 2$; applying $\log y \le y - 1$ at $y = 2$
+gives $\log 2 \le 1$. Similarly, $1 - 1/6 \le e^{-1/6}$ implies
+$e^{1/6} \le 6/5$, hence $e = (e^{1/6})^6 \le (6/5)^6 = 46656/15625 < 3 \le n$
+and $1 \le \log n$.
+
+(2) For $m \ge 0$, $\log((m + 2)/(m + 1)) \le (m + 2)/(m + 1) - 1 = 1/(m + 1)$,
+which sums over $m = 0, \dots, N - 1$ to $\log(N + 1) \le \sum_{j=1}^N 1/j$.
+For $j \ge 1$, $\log(j/(j + 1)) \le j/(j + 1) - 1 = -1/(j + 1)$, so
+$1/(j + 1) \le \log(j + 1) - \log j$; summing over $j = 1, \dots, N - 1$ and
+adding $1$ yields $\sum_{j=1}^N 1/j \le 1 + \log N$.
+
+(3) The case $N = 0$ is immediate. For $N \ge 1$, we prove by induction that
+$\sum_{a=1}^N 1/(a \sqrt{a}) \le 3 - 2/\sqrt{N}$. For $N = 1$ this reads
+$1 \le 1$. Given the bound at $u = k + 1 \ge 1$, set $v = u + 1$; then
+$(\sqrt{v} - \sqrt{u})(\sqrt{v} + \sqrt{u}) = 1$ and
+$\sqrt{v} + \sqrt{u} \le 2 \sqrt{v}$, so
+$1 \le 2 \sqrt{v}(\sqrt{v} - \sqrt{u})$, hence
+$\sqrt{u} \le \sqrt{v} \cdot 2 \sqrt{v}(\sqrt{v} - \sqrt{u})
+= 2 v(\sqrt{v} - \sqrt{u})$. Dividing by $v \sqrt{u} \sqrt{v}$ yields
+$1/(v \sqrt{v}) \le 2/\sqrt{u} - 2/\sqrt{v}$, completing the induction. Since
+$2/\sqrt{N} \ge 0$, the bound $3$ follows.
+
+(4) Set $M = L + 1 \ge 1$ and $C = (2 M)^M e$. For any integer $n \ge 1$,
+$\log n \ge 0$ gives $(\log n + 2)^L \le (\log n + 2)^M$. Setting
+$u = (\log n + 2)/(2 M) \ge 0$, the inequality $u \le e^u$ raised to the
+$(2 M)$-th power yields
+\[
+  \frac{(\log n + 2)^{2M}}{(2 M)^{2M}} = u^{2M} \le e^{2 M u}
+  = e^{\log n + 2} = e^2 n,
+\]
+so $(\log n + 2)^{2M} \le (C \sqrt{n})^2$ and therefore
+$(\log n + 2)^L \le (\log n + 2)^M \le C \sqrt{n}$. Dividing by $n^2$ gives
+$(\log n + 2)^L / n^2 \le C / (n \sqrt{n})$, and by part~(3) all finite partial
+sums are bounded above by $3 C$.
+\end{proof}
+
+\begin{lemma}[Explicit Mertens-type upper bounds from Chebyshev's primorial inequality]\label{lem:mertens}
+See \leandecl{sum\lu log\lu primes\lu le}{325},
+\leandecl{sum\lu prime\lu inv\lu dyadic\lu le}{341},
+\leandecl{sum\lu prime\lu inv\lu two\lu pow\lu le}{397},
+\leandecl{sum\lu prime\lu inv\lu le}{444}, and
+\leandecl{prod\lu one\lu add\lu two\lu div\lu le}{480}.
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+  \item For every $m \in \N$, $\sum_{p \le m} \log p \le m \log 4$.
+  \item For every integer $i \ge 1$, $\sum_{2^i < p \le 2^{i+1}} 1/p \le 4/i$.
+  \item For every integer $K \ge 1$, $\sum_{p \le 2^K} 1/p \le 5 + 4 \log K$.
+  \item For every integer $X \ge 1$,
+    $\sum_{p \le X} 1/p \le 9 + 4 \log(\log X + 2)$.
+  \item For every integer $X \ge 1$ and every finite set $T$ of primes
+    $p \le X$,
+    \[
+      \prod_{p \in T} \left(1 + \frac{2}{p}\right)
+      \le e^{18} (\log X + 2)^8.
+    \]
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) Taking logarithms in Chebyshev's elementary primorial bound
+$\prod_{p \le m} p \le 4^m$ (proved by binomial-coefficient divisibility on
+$\binom{2n}{n}$) gives $\sum_{p \le m} \log p \le m \log 4$.
+
+(2) Every prime $p \in (2^i, 2^{i+1}]$ satisfies $p > 2^i$ and
+$\log p > i \log 2 > 0$, so $1/p \le (\log p)/(2^i \cdot i \log 2)$. Summing
+over $p \in (2^i, 2^{i+1}]$, extending the numerator to all $p \le 2^{i+1}$,
+and applying~(1) with $\log 4 = 2 \log 2$ gives
+\[
+  \sum_{2^i < p \le 2^{i+1}} \frac{1}{p}
+  \le \frac{2^{i+1} \cdot 2 \log 2}{2^i \cdot i \log 2} = \frac{4}{i}.
+\]
+
+(3) Every prime $p \le 2^K$ is either $2$ or satisfies $p - 1 \ge 2$, in which
+case $i = \lfloor \log_2(p - 1) \rfloor$ satisfies $1 \le i \le K$ (as
+$2^i \le p - 1 < 2^K$) and $2^i < p \le 2^{i+1}$. Using~(2) and
+Lemma~\ref{lem:harmonic}(2),
+\[
+  \sum_{p \le 2^K} \frac{1}{p}
+  \le \frac{1}{2} + \sum_{i=1}^K \frac{4}{i}
+  \le \frac{1}{2} + 4(1 + \log K) \le 5 + 4 \log K.
+\]
+
+(4) Set $K = \lfloor \log_2 X \rfloor + 1 \ge 1$, so $X < 2^K$. From
+$2^{\lfloor \log_2 X \rfloor} \le X$ and $\log 2 \ge 1/2$
+(Lemma~\ref{lem:harmonic}(1)), we obtain
+$\lfloor \log_2 X \rfloor \le 2 \log X$ and hence
+$K \le 2 \log X + 1 \le 2(\log X + 2)$. Taking logarithms and using
+$\log 2 \le 1$ gives $\log K \le 1 + \log(\log X + 2)$, so~(3) yields
+$\sum_{p \le X} 1/p \le 5 + 4 \log K \le 9 + 4 \log(\log X + 2)$.
+
+(5) By $1 + 2/p \le e^{2/p}$ and~(4),
+\[
+  \prod_{p \in T} \left(1 + \frac{2}{p}\right)
+  \le \exp\left(2 \sum_{p \le X} \frac{1}{p}\right)
+  \le \exp\bigl(18 + 8 \log(\log X + 2)\bigr)
+  = e^{18} (\log X + 2)^8. \qedhere
+\]
+\end{proof}
+
+\subsection{Reciprocal divergence of primes in arithmetic progressions}\label{subsec:dirichlet}
+
+Recall that for any integer $D \ge 1$ and any residue $p_0 \in \N$ with
+$\gcd(p_0, D) = 1$, Dirichlet's orthogonality relation for characters modulo
+$D$ combined with the nonvanishing of $L(1, \chi)$ for nontrivial Dirichlet
+characters $\chi$ modulo $D$ yields a constant $C_1 \in \R$ such that for every
+real $x \in (1, 2]$,
+\[
+  \frac{1}{\varphi(D)(x - 1)} - C_1
+  \le \sum_{\substack{n \ge 1 \\ n \equiv p_0 \pmod{D}}} \frac{\Lambda(n)}{n^x},
+\]
+where $\Lambda$ is the von Mangoldt function, while the non-prime contribution
+\[
+  C_2 = \sum_{\substack{n \ge 1,\; n \text{ not prime} \\ n \equiv p_0 \pmod{D}}}
+  \frac{\Lambda(n)}{n}
+\]
+converges (both supplied by \code{Mathlib.NumberTheory.LSeries.PrimesInAP}).
+This immediately gives $\sum_{p \equiv p_0 \pmod{D}} (\log p)/p = +\infty$,
+whereas our sieve comparison requires the strictly stronger unweighted
+divergence $\sum_{p \equiv p_0 \pmod{D}} 1/p = +\infty$ (removing the factor
+$\log p$). Rather than integrating with respect to $x$ over $(1 + \delta, 2]$
+via Tonelli's theorem, we deduce the unweighted divergence in a few lines by
+discrete uniform averaging over $x_j = 1 + j/J$ ($1 \le j \le J$).
+
+\begin{proposition}[Reciprocal divergence of primes in a coprime progression]\label{prop:dirichlet}
+Let $D \ge 1$ and $p_0 \in \N$ satisfy $\gcd(p_0, D) = 1$. Then
+\[
+  \sum_{\substack{p \text{ prime} \\ p \equiv p_0 \pmod{D}}} \frac{1}{p}
+  = +\infty.
+\]
+Formally proved via the auxiliary bound
+\leandecl{avg\lu prime\lu rpow\lu le\lu inv}{507} and
+\leandecl{not\lu summable\lu prime\lu inv\lu modEq}{581}.
+\end{proposition}
+
+\begin{proof}
+First observe that for any prime $p$ and any integer $J \ge 1$, setting
+$u = (\log p)/J > 0$ and $r = e^{-u} \in (0, 1)$, we have
+$p^{-(1 + j/J)} = p^{-1} r^j$ and therefore
+\[
+  \frac{1}{J} \sum_{j=1}^J \frac{\log p}{p^{1 + j/J}}
+  = \frac{1}{p} \cdot u \sum_{j=1}^J r^j
+  = \frac{1}{p} \cdot \frac{u r(1 - r^J)}{1 - r}
+  \le \frac{1}{p} \cdot \frac{u r}{1 - r}
+  \le \frac{1}{p},
+\]
+since $(u + 1) r \le e^u r = 1$ rearranges to $u r \le 1 - r$.
+
+Now suppose for contradiction that
+$S_0 = \sum_{p \equiv p_0 \pmod{D}} 1/p < \infty$. For every $x \in (1, 2]$,
+splitting the absolutely convergent Dirichlet series
+$\sum_{n \equiv p_0 \pmod{D}} \Lambda(n)/n^x$ into primes and non-primes and
+noting $n^{-x} \le n^{-1}$ gives
+\[
+  \frac{1}{\varphi(D)(x - 1)} - (C_1 + C_2)
+  \le \sum_{\substack{p \text{ prime} \\ p \equiv p_0 \pmod{D}}}
+  \frac{\log p}{p^x}.
+\]
+Let $J \ge 1$ be any integer. Evaluating this inequality at
+$x_j = 1 + j/J \in (1, 2]$ for $j = 1, \dots, J$, averaging over $j$,
+exchanging the finite sum over $j$ with the convergent series over $p$, and
+applying the pointwise inequality above yields
+\[
+  \frac{1}{\varphi(D)} \sum_{j=1}^J \frac{1}{j} - (C_1 + C_2)
+  \le \sum_{\substack{p \text{ prime} \\ p \equiv p_0 \pmod{D}}}
+    \left(\frac{1}{J} \sum_{j=1}^J \frac{\log p}{p^{1 + j/J}}\right)
+  \le \sum_{\substack{p \text{ prime} \\ p \equiv p_0 \pmod{D}}} \frac{1}{p}
+  = S_0.
+\]
+Choosing $B_0 = \max\bigl(0, (S_0 + C_1 + C_2 + 1)\varphi(D)\bigr)$ and
+$J = \max(1, \lceil e^{B_0} \rceil)$, we have $e^{B_0} < J + 1$, hence
+$B_0 < \log(J + 1) \le \sum_{j=1}^J 1/j$ by Lemma~\ref{lem:harmonic}(2), and
+therefore $\varphi(D)^{-1} \sum_{j=1}^J 1/j - (C_1 + C_2) > S_0 + 1$, a
+contradiction.
+\end{proof}
+
+\section{A Self-Contained Two-Dimensional Selberg Sieve}\label{sec:selberg}
+
+To control regime~(4) of Section~\ref{subsec:strategy} uniformly in the
+auxiliary totient factor $U$, we require an explicit upper bound for the number
+of integers $s \in \{1, \dots, S\}$ such that $2 d s + 1$ and $2 A s + 1$ are
+simultaneously prime, where $d, A \ge 1$ are distinct integers (not assumed
+coprime) and the discriminant
+\[
+  \Delta = d A |d - A| = d A \bigl(\max(d, A) - \min(d, A)\bigr) \ge 1
+\]
+may be as large as $2^{4n}$. We construct and analyze the two-dimensional
+Selberg sieve~\cite{Se47} completely from first principles.
+
+\subsection{Admissible moduli, local root counts, and quadratic diagonalization}\label{subsec:selberg-raw}
+
+For a given $\Delta \in \N$, call an integer $q \in \N$ \emph{$\Delta$-good}
+(\leandecl{GoodMod}{760}) if $q$ is squarefree, odd, and coprime to $\Delta$
+(in particular $q \ge 1$, and every prime factor $r$ of $q$ satisfies $r \ge 3$
+and $r \nmid \Delta$). The class of $\Delta$-good integers contains $1$ and is
+closed under divisors, coprime products, greatest common divisors, and least
+common multiples (\leandecl{goodMod\lu one}{771},
+\leandecl{goodMod\lu of\lu dvd}{777},
+\leandecl{goodMod\lu mul}{780}, and
+\leandecl{goodMod\lu lcm}{784}). For $q \in \N$, write $\omega(q)$ for the
+number of distinct prime divisors of $q$ and define the multiplicative
+quantities (\leandecl{sNu}{763}, \leandecl{sPhi2}{765}, \leandecl{sG}{767},
+and \leandecl{sMu}{769})
+\[
+  \nu(q) = 2^{\omega(q)}, \qquad
+  \varphi_2(q) = \prod_{r \mid q} (r - 2), \qquad
+  g(q) = \frac{\nu(q)}{\varphi_2(q)}, \qquad
+  \mu(q) = (-1)^{\omega(q)},
+\]
+where $r$ runs over the prime factors of $q$. Whenever $q$ is $\Delta$-good,
+$\varphi_2(q) \ge 1$, $g(q) \ge \nu(q)/q > 0$, $\nu(q) \le q$,
+$\sum_{e \mid q} \mu(e) = \one_{q = 1}$, and the multiplicative divisor
+bijection onto subsets of the prime factors of $q$ yields the convolution
+identity (\leandecl{sum\lu divisors\lu squarefree}{858},
+\leandecl{sum\lu divisors\lu sMu}{894}, and
+\leandecl{sum\lu divisors\lu inv\lu sG}{907})
+\[
+  \sum_{e \mid q} \frac{1}{g(e)}
+  = \prod_{r \mid q} \left(1 + \frac{r - 2}{2}\right)
+  = \prod_{r \mid q} \frac{r}{2}
+  = \frac{q}{\nu(q)}.
+\]
+Moreover, for any squarefree $q_1$ and $q_2$, inclusion--exclusion on their
+prime-factor sets yields the relation
+$\nu(\gcd(q_1, q_2)) \nu(\lcm(q_1, q_2)) = \nu(q_1) \nu(q_2)$
+(\leandecl{sNu\lu gcd\lu mul\lu lcm}{927}).
+
+\begin{lemma}[Local solution counts for $P(s) = (2 d s + 1)(2 A s + 1)$]\label{lem:roots}
+See \leandecl{card\lu roots\lu prime}{949},
+\leandecl{card\lu roots\lu goodMod}{1064}, and
+\leandecl{abs\lu interval\lu roots\lu sub\lu le}{1140}. Let $d, A \ge 1$ with
+$d \ne A$, let $\Delta = d A |d - A|$, and let $q$ be $\Delta$-good.
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+  \item The number of $x \in \{0, \dots, q - 1\}$ with
+    $q \mid (2 d x + 1)(2 A x + 1)$ equals $\nu(q)$.
+  \item For every $S \in \N$,
+    \[
+      \left|\bigl|\{s \in \{1, \dots, S\} :
+        q \mid (2 d s + 1)(2 A s + 1)\}\bigr|
+        - S \frac{\nu(q)}{q}\right| \le \nu(q).
+    \]
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) If $q = r$ is an odd prime coprime to $\Delta$, then $2$, $d$, and $A$ are
+all nonzero in $\F_r$, so $r \mid P(x)$ if and only if
+$x \bmod r \in \{u_1, u_2\}$, where $u_1 = -(2 d)^{-1}$ and $u_2 = -(2 A)^{-1}$
+in $\F_r$. These two roots are distinct: if $u_1 = u_2$, then
+$2 d \equiv 2 A \pmod{r}$, hence $d \equiv A \pmod{r}$ (as $r$ is odd) and
+$r \mid |d - A| \mid \Delta$, contradicting $\gcd(r, \Delta) = 1$. Thus there
+are exactly $2 = \nu(r)$ solutions in $\{0, \dots, r - 1\}$. The general case
+follows by strong induction on $q$: if $q > 1$, let $r$ be the least prime
+factor of $q$ and $q' = q/r$; because $q$ is squarefree, $\gcd(r, q') = 1$, and
+the Chinese Remainder Theorem bijection $x \mapsto (x \bmod r, x \bmod q')$
+multiplies the solution counts to give $2 \nu(q') = \nu(q)$.
+
+(2) Write $S = m q + \rho$ with $m = \lfloor S/q \rfloor$ and $0 \le \rho < q$.
+Each complete block $\{b q + 1, \dots, (b + 1) q\}$ ($0 \le b < m$) maps
+bijectively to $\{0, \dots, q - 1\}$ under $s \mapsto s \bmod q$, contributing
+exactly $\nu(q)$ solutions by~(1), while the trailing block
+$\{m q + 1, \dots, S\}$ is contained in $\{m q + 1, \dots, (m + 1) q\}$ and
+therefore contributes $c$ solutions with $0 \le c \le \nu(q)$. Since
+$S \nu(q)/q = m \nu(q) + (\rho/q)\nu(q)$ and $0 \le (\rho/q)\nu(q) \le \nu(q)$,
+the difference $c - (\rho/q)\nu(q)$ has absolute value at most $\nu(q)$.
+\end{proof}
+
+\begin{proposition}[Raw two-dimensional Selberg sieve bound]\label{prop:selberg-raw}
+Let $d, A \ge 1$ with $d \ne A$, and put $\Delta = d A |d - A|$. For all
+integers $S \ge 0$ and $z \ge 1$, define
+$\cQ_z = \{q \in \{1, \dots, z\} : q \text{ is }\Delta\text{-good}\}$ and
+$G = \sum_{q \in \cQ_z} g(q)$. Then
+\[
+  \bigl|\{s \in \{1, \dots, S\} :
+    2 d s + 1 \text{ and } 2 A s + 1 \text{ are prime}\}\bigr|
+  \le z + \frac{S}{G} + z^6.
+\]
+Formally proved as \leandecl{selberg\lu raw\lu bound}{1267}.
+\end{proposition}
+
+\begin{proof}
+Since $1 \in \cQ_z$ and $g(1) = 1$, we have $G \ge 1$. Define Selberg's real
+weights for $q \in \cQ_z$ by
+\[
+  \lambda_q = \frac{\mu(q)}{G} \cdot \frac{q}{\varphi_2(q)}
+    \sum_{\substack{u \in \cQ_z \\ q u \le z,\; \gcd(q, u) = 1}} g(u).
+\]
+Clearly $\lambda_1 = G^{-1} \sum_{u \in \cQ_z} g(u) = 1$, and since
+$|\mu(q)| = 1$, $\varphi_2(q) \ge 1$, $g(u) > 0$, and the inner sum is a
+sub-sum of $G$, every $q \in \cQ_z$ obeys the uniform bound
+$|\lambda_q| \le G^{-1} \cdot q \cdot G = q \le z$.
+
+For each $e \in \cQ_z$, consider the linear form
+$y_e = \sum_{q \in \cQ_z,\, e \mid q} \lambda_q \nu(q)/q$. Using
+$(q/\varphi_2(q))(\nu(q)/q) = g(q)$ and the multiplicativity
+$g(q) g(u) = g(q u)$ under the bijection $u \mapsto m = q u$ onto
+$\{m \in \cQ_z : q \mid m\}$, we obtain
+\[
+  y_e = \frac{1}{G} \sum_{\substack{q \in \cQ_z \\ e \mid q}}
+    \sum_{\substack{m \in \cQ_z \\ q \mid m}} \mu(q) g(m)
+  = \frac{1}{G} \sum_{\substack{m \in \cQ_z \\ e \mid m}} g(m)
+    \sum_{\substack{q \mid m \\ e \mid q}} \mu(q).
+\]
+Writing $q = e w$ with $w \mid (m/e)$ and $\gcd(e, w) = 1$ (by squarefreeness
+of $m$), the inner sum equals
+$\mu(e) \sum_{w \mid (m/e)} \mu(w) = \mu(e) \one_{m = e}$, so only $m = e$
+survives and $y_e = \mu(e) g(e) / G$.
+
+We now diagonalize the main-term quadratic form. For any $q_1, q_2 \in \cQ_z$,
+let $c = \gcd(q_1, q_2) \in \cQ_z$ and $L = \lcm(q_1, q_2)$. From
+$c L = q_1 q_2$, $\nu(c) \nu(L) = \nu(q_1) \nu(q_2)$, and
+$c/\nu(c) = \sum_{e \mid c} 1/g(e)$ (with
+$e \mid c \iff e \in \cQ_z,\; e \mid q_1,\; e \mid q_2$), we get
+\[
+  \sum_{q_1, q_2 \in \cQ_z} \lambda_{q_1} \lambda_{q_2}
+    \frac{\nu(\lcm(q_1, q_2))}{\lcm(q_1, q_2)}
+  = \sum_{e \in \cQ_z} \frac{1}{g(e)} y_e^2
+  = \sum_{e \in \cQ_z} \frac{1}{g(e)} \frac{\mu(e)^2 g(e)^2}{G^2}
+  = \frac{1}{G^2} \sum_{e \in \cQ_z} g(e)
+  = \frac{1}{G}.
+\]
+Put $P(s) = (2 d s + 1)(2 A s + 1)$. Expanding the nonnegative square sum over
+$s \in \{1, \dots, S\}$ and invoking Lemma~\ref{lem:roots}(2) on each
+$\Delta$-good modulus $L = \lcm(q_1, q_2)$ (which satisfies
+$\nu(L) \le L \le q_1 q_2 \le z^2$) yields
+\begin{align*}
+  \sum_{s=1}^S \Biggl(\sum_{\substack{q \in \cQ_z \\ q \mid P(s)}}
+    \lambda_q\Biggr)^2
+  &= \sum_{q_1, q_2 \in \cQ_z} \lambda_{q_1} \lambda_{q_2}
+    \bigl|\{s \in \{1, \dots, S\} : L \mid P(s)\}\bigr| \\
+  &\le \frac{S}{G} + \sum_{q_1, q_2 \in \cQ_z}
+    |\lambda_{q_1}| |\lambda_{q_2}| \nu(L)
+  \le \frac{S}{G} + z^6,
+\end{align*}
+since $|\cQ_z| \le z$ and each error summand is at most
+$z \cdot z \cdot z^2 = z^4$. Finally, if $s \in \{1, \dots, S\}$ has $s > z$
+and both $2 d s + 1$ and $2 A s + 1$ prime, then no $q \in \cQ_z$ with $q > 1$
+can divide $P(s)$: its least prime factor $r \le q \le z$ would divide one of
+the primes $2 d s + 1 > z$ or $2 A s + 1 > z$, which is impossible. For every
+such $s$ the inner sum reduces to $\lambda_1 = 1$, while at most $z$ indices
+satisfy $1 \le s \le z$, giving the stated bound $z + S/G + z^6$.
+\end{proof}
+
+\subsection{Explicit lower bound for the sieve sum \texorpdfstring{$G$}{G}}\label{subsec:selberg-G}
+
+Write $d(n) = |\{e \ge 1 : e \mid n\}|$ for the divisor function. We have
+$d(u v) \le d(u) d(v)$ for all $u, v \ge 1$ via the injection
+$e \mapsto (\gcd(e, u), e/\gcd(e, u))$ on divisors of $u v$
+(\leandecl{card\lu divisors\lu mul\lu le}{1716}), and
+$d(b) = 2^{\omega(b)} = \nu(b)$ when $b$ is squarefree
+(\leandecl{card\lu divisors\lu squarefree}{1741}).
+
+\begin{lemma}[Explicit quadratic-logarithmic lower bound for $G$]\label{lem:G-lower}
+See \leandecl{card\lu divisors\lu sq\lu le\lu odd}{1781},
+\leandecl{card\lu divisors\lu sq\lu le\lu six\lu sqrt}{1852},
+\leandecl{sum\lu sNu\lu div\lu odd\lu squarefree\lu ge}{1882},
+\leandecl{selberg\lu G\lu lower\lu bound}{2084}, and
+\leandecl{prod\lu odd\lu primeFactors\lu le}{2177}.
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+  \item For every odd integer $a \ge 1$, $d(a^2) \le 6 \sqrt{a}$.
+  \item For every $z \in \N$,
+    \[
+      \frac{(\log z)^2}{288}
+      \le \sum_{\substack{1 \le b \le z \\ b \text{ squarefree, odd}}}
+        \frac{\nu(b)}{b}.
+    \]
+  \item For all integers $\Delta \ge 1$ and $z \ge 1$, with
+    $G = \sum_{q \in \cQ_z} g(q)$,
+    \[
+      \frac{(\log z)^2}{288}
+      \le G \prod_{\substack{r \mid \Delta \\ r \text{ odd prime}}}
+        \left(1 + \frac{2}{r}\right).
+    \]
+  \item For all integers $n \ge 3$ and $1 \le \Delta \le 2^{4n}$,
+    \[
+      \prod_{\substack{r \mid \Delta \\ r \text{ odd prime}}}
+        \left(1 + \frac{2}{r}\right)
+      \le e^{26} (\log n + 2)^8.
+    \]
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) Elementary induction gives $(2 e + 1)^2 \le p^e$ for all $p \ge 11$ and
+$e \ge 1$ (base $e = 1$: $9 \le 11$; step: $(2 e + 3)^2 \le 11 (2 e + 1)^2$),
+and $(2 e + 1)^2 \le 3 \cdot 3^e \le 3 p^e$ for all $p \ge 3$ and $e \ge 0$
+(direct for $e = 0, 1$; step for $e \ge 1$: $(2 e + 3)^2 \le 3 (2 e + 1)^2$).
+By strong induction along prime-power factorizations of an odd $a \ge 1$, using
+$d(p^{2e} a'^2) \le (2 e + 1) d(a'^2)$, we obtain
+$d(a^2)^2 \le 3^{|\{p \mid a : p < 11\}|} a$. The only odd primes below $11$
+are $3, 5, 7$, so the prefactor is at most $3^3 = 27 \le 36$, giving
+$d(a^2)^2 \le 36 a$ and $d(a^2) \le 6 \sqrt{a}$.
+
+(2) For $z \in \{0, 1\}$ the left-hand side is $0$. Fix $z \ge 1$, and let
+$\cA_z$ be the set of odd integers in $\{1, \dots, z\}$ and $\cS_z$ the set of
+odd squarefree integers in $\{1, \dots, z\}$. Every $m \in \cA_z$ decomposes as
+$m = a^2 b$ with $a \in \cA_z$ and $b \in \cS_z$; since
+$d(m) \le d(a^2) d(b) = d(a^2) \nu(b)$, combining~(1) and
+Lemma~\ref{lem:harmonic}(3) yields the upper bound
+\[
+  \sum_{m \in \cA_z} \frac{d(m)}{m}
+  \le \left(\sum_{a \in \cA_z} \frac{d(a^2)}{a^2}\right)
+    \left(\sum_{b \in \cS_z} \frac{\nu(b)}{b}\right)
+  \le \left(6 \sum_{a=1}^z \frac{1}{a \sqrt{a}}\right)
+    \sum_{b \in \cS_z} \frac{\nu(b)}{b}
+  \le 18 \sum_{b \in \cS_z} \frac{\nu(b)}{b}.
+\]
+For a complementary lower bound, let $w = \lfloor \sqrt{z} \rfloor$ and let
+$\cO_w$ be the set of odd integers in $\{1, \dots, w\}$. The map
+$(u, v) \mapsto (u v, u)$ injects $\cO_w \times \cO_w$ into
+$\{(m, u) : m \in \cA_z,\; u \mid m\}$, so
+$\sum_{m \in \cA_z} d(m)/m \ge \bigl(\sum_{u \in \cO_w} 1/u\bigr)^2$. Pairing
+each even $t \in \{1, \dots, w\}$ with the odd integer $t - 1 \in \cO_w$
+(noting $1/t \le 1/(t - 1)$) shows that
+$\sum_{t=1}^w 1/t \le 2 \sum_{u \in \cO_w} 1/u$. Using
+Lemma~\ref{lem:harmonic}(2) and $z < (w + 1)^2$, we obtain
+$\log z \le 2 \log(w + 1) \le 2 \sum_{t=1}^w 1/t \le 4 \sum_{u \in \cO_w} 1/u$,
+whence $\sum_{m \in \cA_z} d(m)/m \ge (\log z)^2 / 16$. Dividing by $18$ yields
+$(\log z)^2 / 288 \le \sum_{b \in \cS_z} \nu(b)/b$.
+
+(3) Let $T_\Delta$ be the set of odd prime divisors of $\Delta$. Every
+$m \in \cS_z$ factors uniquely as $m = q \prod_{r \in T} r$, where $T$ is the
+set of primes in $T_\Delta$ dividing $m$ and
+$q = \prod_{r \mid m,\, r \notin T_\Delta} r \in \cQ_z$ (as $q \le m \le z$),
+with $\nu(m)/m = (\nu(q)/q) \prod_{r \in T} (2/r)$. Therefore
+\[
+  \sum_{m \in \cS_z} \frac{\nu(m)}{m}
+  \le \left(\sum_{q \in \cQ_z} \frac{\nu(q)}{q}\right)
+    \prod_{r \in T_\Delta} \left(1 + \frac{2}{r}\right)
+  \le G \prod_{r \in T_\Delta} \left(1 + \frac{2}{r}\right),
+\]
+since $\nu(q)/q \le g(q)$ for every $q \in \cQ_z$, and~(2) finishes the proof.
+
+(4) Partition $T_\Delta = T_{\mathrm{lo}} \sqcup T_{\mathrm{hi}}$ with
+$T_{\mathrm{lo}} = \{r \in T_\Delta : r \le n\}$ and
+$T_{\mathrm{hi}} = \{r \in T_\Delta : r > n\}$. By
+Lemma~\ref{lem:mertens}(5),
+$\prod_{r \in T_{\mathrm{lo}}} (1 + 2/r) \le e^{18} (\log n + 2)^8$. On the
+other hand, $n^{|T_{\mathrm{hi}}|} \le \prod_{r \in T_{\mathrm{hi}}} r
+\le \Delta \le 2^{4n}$; taking logarithms and using $\log n \ge 1$ and
+$\log 2 \le 1$ (Lemma~\ref{lem:harmonic}(1)) gives $|T_{\mathrm{hi}}| \le 4 n$.
+Since each $r \in T_{\mathrm{hi}}$ satisfies $1 + 2/r \le e^{2/r} \le e^{2/n}$,
+we obtain $\prod_{r \in T_{\mathrm{hi}}} (1 + 2/r)
+\le e^{2 |T_{\mathrm{hi}}| / n} \le e^8$. Multiplying the two bounds yields
+$e^{26} (\log n + 2)^8$.
+\end{proof}
+
+\begin{theorem}[Explicit two-linear-form Selberg sieve upper bound]\label{thm:selberg}
+Let $d, A, S, m, n \in \N$ satisfy $d \ge 1$, $A \ge 1$, $d \ne A$, $m \ge 4$,
+$n \ge 3$, $2^{7m} \le S$, and $d A |d - A| \le 2^{4n}$. Then
+\[
+  \bigl|\{s \in \{1, \dots, S\} :
+    2 d s + 1 \text{ and } 2 A s + 1 \text{ are prime}\}\bigr|
+  \le 1154 e^{26} \cdot \frac{S (\log n + 2)^8}{m^2}.
+\]
+Formally proved as \leandecl{selberg\lu two\lu primes\lu bound}{2251}.
+\end{theorem}
+
+\begin{proof}
+Set $z = 2^m \ge 1$ and $\Delta = d A |d - A| \ge 1$. Since
+$\log z = m \log 2 \ge m/2$ (Lemma~\ref{lem:harmonic}(1)), we have
+$(\log z)^2 \ge m^2 / 4$. Combining parts~(3) and~(4) of
+Lemma~\ref{lem:G-lower} gives
+\[
+  \frac{m^2}{1152} \le \frac{(\log z)^2}{288}
+  \le G \cdot e^{26} (\log n + 2)^8,
+  \qquad \text{so} \qquad
+  \frac{S}{G} \le 1152 e^{26} \cdot \frac{S (\log n + 2)^8}{m^2}.
+\]
+For the remainder terms in Proposition~\ref{prop:selberg-raw}, induction shows
+$m^2 \le 2^m$ for all $m \ge 4$ (\leandecl{sq\lu le\lu two\lu pow}{2239}),
+whence $z^6 m^2 = 2^{6m} m^2 \le 2^{7m} \le S$, so $z \le z^6 \le S/m^2$ and
+$z + z^6 \le 2 S/m^2 \le 2 e^{26} S (\log n + 2)^8 / m^2$ (since
+$e^{26} (\log n + 2)^8 \ge 1$). Adding the two estimates completes the proof.
+\end{proof}
+
+\section{Initial-Segment Totient-Multiplier Rigidity and Proof of Main Theorems}\label{sec:rigidity}
+
+\subsection{High prime-power and odd-restricted totient reciprocal sums}\label{subsec:aux-sums}
+
+Before assembling the dyadic bad-prime bound, we isolate the two auxiliary sums
+governing regimes~(1) and~(4) of Section~\ref{subsec:strategy}.
+
+\begin{lemma}[Three-range high prime-power sum]\label{lem:high-pp}
+For all integers $n \ge 2$ and $K, E \in \N$,
+\[
+  \sum_{q=3}^K \sum_{\substack{2 \le e \le E \\ q^{e-1} > n^6}} \frac{1}{q^e}
+  \le \frac{4}{n^2}.
+\]
+Formally proved as \leandecl{high\lu prime\lu power\lu sum\lu le}{2324}.
+\end{lemma}
+
+\begin{proof}
+For any $q \ge 3$, any $A \ge 1$, and any finite set $I \subseteq \N$ such that
+$q^e \ge A$ for all $e \in I$, the sum $\sum_{e \in I} q^{-e}$ is at most $2/A$
+(empty if $I = \emptyset$, and otherwise bounded by
+$q^{-e_0} (1 - 1/q)^{-1} \le (3/2) q^{-e_0} \le 2/A$ where $e_0 = \min I$). We
+split $q \in [3, K]$ into three intervals:
+\begin{itemize}[leftmargin=2em]
+  \item For $3 \le q \le n^3$, every $e$ in the inner sum satisfies
+    $q^e = q \cdot q^{e-1} \ge 3 n^6$, so the inner sum is at most
+    $2/(3 n^6)$; summing over at most $n^3$ values of $q$ gives at most
+    $(2/3)/n^3 \le 1/n^2$.
+  \item For $n^3 + 1 \le q \le n^6$, every $e$ in the inner sum satisfies
+    $q^e = q \cdot q^{e-1} \ge n^3 \cdot n^6 = n^9$, so the inner sum is at
+    most $2/n^9$; summing over at most $n^6$ values of $q$ gives at most
+    $2/n^3 \le 2/n^2$.
+  \item For $n^6 + 1 \le q \le K$, every $e \ge 2$ satisfies $q^e \ge q^2$, so
+    the inner sum is at most $2/q^2 \le 2/(q - 1) - 2/q$ (as $q \ge 3$), which
+    telescopes to at most $2/n^6 \le 1/n^2$ (since $n^4 \ge 16 \ge 2$).
+\end{itemize}
+Adding the three contributions yields $4/n^2$.
+\end{proof}
+
+\begin{lemma}[Reciprocal totient sum over integers with boundedly many odd prime factors]\label{lem:smooth-tot}
+Let $B \ge 1$, $n \ge 1$, and $L \in \N$. Let $\cY(B, n, L)$ denote the set of
+integers $y \in \{1, \dots, L\}$ such that $v_2(y) \le B + 1$, $y$ has at most
+$B - 1$ distinct odd prime factors, and every odd prime $q \mid y$ satisfies
+$q \le 2^{2n}$ and $v_q(y) \le 2n$. Then
+\[
+  \sum_{y \in \cY(B, n, L)} \frac{1}{\varphi(y)}
+  \le (B + 2) \bigl(56 (\log n + 2)\bigr)^B.
+\]
+Formally proved via
+\leandecl{sum\lu inv\lu totient\lu prime\lu pow\lu le}{2536},
+\leandecl{sum\lu inv\lu totient\lu odd\lu smooth\lu le}{2588}, and
+\leandecl{sum\lu inv\lu totient\lu smooth\lu le}{2753}.
+\end{lemma}
+
+\begin{proof}
+For any odd prime $q \ge 3$ and any $E \in \N$, evaluating the geometric series
+gives
+\[
+  \sum_{e=1}^E \frac{1}{\varphi(q^e)}
+  = \frac{1}{q - 1} \sum_{i=0}^{E-1} \frac{1}{q^i}
+  \le \frac{1}{q - 1} \cdot \frac{q}{q - 1}
+  = \frac{q}{(q - 1)^2}
+  \le \frac{3}{q},
+\]
+since $3(q - 1)^2 - q^2 = 2 q(q - 3) + 3 \ge 3 > 0$. Next, for any
+$t, P, E, L \in \N$, let $\cZ_t$ be the set of odd integers
+$z \in \{1, \dots, L\}$ with $\omega(z) \le t$ and with $q \le P$,
+$v_q(z) \le E$ for all $q \mid z$, and define
+$R = 1 + \sum_{3 \le q \le P} \sum_{e=1}^E 1/\varphi(q^e) \ge 1$. We prove
+$\sum_{z \in \cZ_t} 1/\varphi(z) \le (2 R)^t$ by induction on $t$. For $t = 0$,
+$\cZ_0 \subseteq \{1\}$ and the sum is at most $1$. For $t = k + 1$, any
+$z \in \cZ_{k+1} \setminus \{1\}$ separates uniquely at its least prime factor
+$q \in [3, P]$ as $z = q^e z'$ with $1 \le e \le E$, $z' \in \cZ_k$,
+$\gcd(q^e, z') = 1$, and $\varphi(z) = \varphi(q^e) \varphi(z')$, so
+\[
+  \sum_{z \in \cZ_{k+1}} \frac{1}{\varphi(z)}
+  \le 1 + (R - 1) \sum_{z' \in \cZ_k} \frac{1}{\varphi(z')}
+  \le 1 + R (2 R)^k
+  \le (2 R)^{k+1}.
+\]
+Specializing to $P = 2^{2n}$, $E = 2n$, and $t = B - 1$,
+Lemma~\ref{lem:mertens}(3) and $\log 2 \le 1$ give
+$\sum_{p \le 2^{2n}} 1/p \le 5 + 4 \log(2n) \le 9 + 4 \log n$, hence
+$R \le 1 + 3(9 + 4 \log n) = 28 + 12 \log n \le 28(\log n + 2)$ and
+$\sum_{z \in \cZ_{B-1}} 1/\varphi(z) \le (56(\log n + 2))^{B-1}
+\le (56(\log n + 2))^B$. Finally, every $y \in \cY(B, n, L)$ factors uniquely
+as $y = 2^\varepsilon z$ with $0 \le \varepsilon \le B + 1$ and
+$z \in \cZ_{B-1}$, and
+$\sum_{\varepsilon=0}^{B+1} 1/\varphi(2^\varepsilon) \le B + 2$, completing the
+proof.
+\end{proof}
+
+We also record three short multiplicative bounds on $\varphi$
+(\leandecl{self\lu le\lu two\lu pow\lu mul\lu totient}{3047},
+\leandecl{totient\lu odd\lu bound}{3124}, and
+\leandecl{two\lu pow\lu dvd\lu totient\lu odd}{3169}): (i) for any integer
+$y \ge 1$ having at most $B - 1$ distinct odd prime factors,
+$y \le 2^B \varphi(y)$ (since $2^\varepsilon \le 2 \varphi(2^\varepsilon)$ and
+$q^e \le 2(q - 1) q^{e-1} = 2 \varphi(q^e)$ for every prime $q$ and $e \ge 1$);
+(ii) for any odd $z \ge 1$, if $q \le Q$ and $q^{v_q(z) - 1} \le R$ for all
+$q \mid z$, then $\varphi(z) \le (Q R)^{\omega(z)}$; and (iii) for any odd
+$z \ge 1$, $2^{\omega(z)} \mid \varphi(z)$.
+
+\subsection{The Chinese Remainder Theorem progression}\label{subsec:crt}
+
+\begin{lemma}[Tailored CRT progression eliminating single-prime totient preimages]\label{lem:crt}
+Let $k \ge 1$ and $M \in \N$, and let $\cC$ be a finite set of integers such
+that $1 \le c \le M$ and $c \ne k$ for every $c \in \cC$. There exist integers
+$D \ge 1$, $p_0 \in \N$, and $S_{\max} \in \N$ such that:
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+  \item $4 k \mid D$, $\gcd(p_0, D) = 1$, and
+    $p_0 \equiv 2 k + 1 \pmod{4 k}$;
+  \item for every $c \in \cC$, there exists a prime $s_c$ satisfying
+    $4 k < s_c \le S_{\max}$ such that $s_c \mid c(p - 1) + k$ for every
+    integer $p \ge 1$ with $p \equiv p_0 \pmod{D}$.
+\end{enumerate}
+Formally proved as \leandecl{exists\lu crt\lu progression}{2913}.
+\end{lemma}
+
+\begin{proof}
+By induction on $|\cC|$ using the infinitude of primes, assign to each
+$c \in \cC$ a prime $s_c > \max(4k, M)$ such that the primes
+$\{s_c : c \in \cC\}$ are pairwise distinct, and put
+$S_{\max} = \max(\{0\} \cup \{s_c : c \in \cC\})$ and
+$D = 4 k \prod_{c \in \cC} s_c \ge 1$. Clearly $4 k$ and the primes $s_c$ are
+pairwise coprime (as each $s_c > 4 k$). Also $\gcd(2 k + 1, 4 k) = 1$, since
+$2 k + 1$ is odd and $\gcd(1 + 2k, k) = \gcd(1, k) = 1$.
+
+For each $c \in \cC$, both $c$ and $c - k$ are nonzero modulo $s_c$: we have
+$1 \le c \le M < s_c$, and if $c \equiv k \pmod{s_c}$ then
+$1 \le k < 4 k < s_c$ and $1 \le c < s_c$ would force $c = k$, contrary to
+hypothesis. Let $r_c \in \{1, \dots, s_c - 1\}$ be the unique representative of
+$(c - k) c^{-1} \in \F_{s_c}^\times$, so $\gcd(r_c, s_c) = 1$ and
+$c r_c \equiv c - k \pmod{s_c}$. Iterated application of the Chinese Remainder
+Theorem produces $p_0 \in \N$ with $p_0 \equiv 2 k + 1 \pmod{4 k}$ and
+$p_0 \equiv r_c \pmod{s_c}$ for all $c \in \cC$. Then $\gcd(p_0, D) = 1$, and
+for any $p \ge 1$ with $p \equiv p_0 \pmod{D}$ and any $c \in \cC$, we have
+$p \equiv r_c \pmod{s_c}$ and thus
+$c(p - 1) + k \equiv c r_c - c + k \equiv (c - k) - c + k = 0 \pmod{s_c}$.
+\end{proof}
+
+\subsection{Proof of \texorpdfstring{Theorem~\ref{thm:spectrum}}{Theorem 1.3}}\label{subsec:proof-main}
+
+We now establish the master reciprocal-divergence theorem for $\cS_2(k, M)$,
+formalized in the private theorem
+\leandecl{not\lu summable\lu inv\lu totientMultiplierSpectrum\lu mod\lu four}{3616}
+together with the factored dyadic covering estimates
+\leandecl{bad2Finset\lu card\lu le}{3351},
+\leandecl{bad3Slice\lu card\lu le}{3393}, and
+\leandecl{bad3Finset\lu card\lu le}{3504}, and the asymptotic threshold lemma
+\leandecl{exists\lu large\lu n\lu threshold}{3204}.
+
+\begin{proof}[Proof of Theorem~\ref{thm:spectrum}]
+Fix integers $k \ge 1$ and $M \ge k$ (so $M \ge 1$). For each totient value
+$s \in \{1, \dots, M\} \cap \cV$, select an integer $a_s \ge 1$ with
+$\varphi(a_s) = s$ (note $\varphi(0) = 0 < 1 \le s$), and define
+$A_{\max} = \max(\{0\} \cup \{a_s : s \in \{1, \dots, M\} \cap \cV\})$. Define
+the forbidden multiplier set and shifted-quotient set
+\[
+  \cF = \bigl\{j \in \{1, \dots, M\} :
+    \neg(k \mid j \text{ and } j/k \in \cV)\bigr\}, \qquad
+  \cC = \bigl\{j / 2^a : j \in \cF,\; 0 \le a \le M,\; 2^a \mid j\bigr\}.
+\]
+Every $c = j/2^a \in \cC$ satisfies $1 \le c \le M$ and $c \ne k$: if
+$j/2^a = k$, then $j = 2^a k$ satisfies $k \mid j$ and
+$j/k = 2^a = \varphi(2^{a+1}) \in \cV$, contradicting $j \in \cF$. Apply
+Lemma~\ref{lem:crt} to obtain $D \ge 1$, $p_0$, $S_{\max}$, and primes
+$\{s_c : c \in \cC\}$ with $4k \mid D$, $\gcd(p_0, D) = 1$,
+$p_0 \equiv 2k + 1 \pmod{4k}$, $4k < s_c \le S_{\max}$, and
+$s_c \mid c(p - 1) + k$ whenever $p \ge 1$ and $p \equiv p_0 \pmod{D}$.
+
+Put $B = \lfloor \log_2 M \rfloor + 1 \ge 1$, so $M < 2^B$ and
+$2 M < 2^{B+1}$. Using the elementary bound
+$n \le 2^{\lfloor n/(24 B) \rfloor}$ for $n \ge 16 (24 B)^2$ (since
+$t = \lfloor n/(24 B) \rfloor \ge 16 \cdot 24 B \ge 4$ satisfies
+$n \le t^2 \le 2^t$), select an explicit threshold $n_0 \in \N$ such that every
+integer $n \ge n_0$ simultaneously obeys:
+\begin{gather*}
+  n \ge 400 B, \qquad
+  2^{n-1} \ge \max(A_{\max},\, 2 k + 1,\, k S_{\max} + 1), \qquad
+  2 M \le 2^n, \qquad
+  n^6 \le 2^{\lfloor n/(2B) \rfloor}, \\
+  2^B n^{6B} 2^{\lfloor n/2 \rfloor} < \lfloor 2^{n-1}/k \rfloor, \quad
+  2^{7 \lfloor n/(20 B) \rfloor}
+    \le \bigl\lfloor 2^{\lfloor n/(2B) \rfloor} / (2 M) \bigr\rfloor, \quad
+  M (2 k M 2^n)^2 \le 2^{4n}.
+\end{gather*}
+
+Call a prime $p \equiv p_0 \pmod{D}$ \emph{good} if
+$(p - 1)/k \in \cS_2(k, M)$ and \emph{bad} otherwise, and let
+$\mathrm{Bad}_n$ be the set of bad primes in $(2^{n-1}, 2^n]$.
+
+\smallskip
+\noindent\textbf{Step 1: Structural classification of $\mathrm{Bad}_n$ for
+$n \ge n_0$.}
+Let $p \in \mathrm{Bad}_n$ with $n \ge n_0$. Then
+$p > \max(A_{\max}, 2k + 1, k S_{\max} + 1)$ and
+$p \equiv 2k + 1 \pmod{4k}$, so writing $p = 4 k t + 2 k + 1$ with $t \ge 1$
+and $M_0 = 2 t + 1$ gives $M_0 > 1$ odd, $p - 1 = 2 k M_0$, and
+$N = (p - 1)/k = 2 M_0 > 0$ even with $N \equiv 2 \pmod{4}$. For every
+$j \in \{1, \dots, M\}$ with $k \mid j$ and $s = j/k \in \cV$, we have
+$1 \le s \le M$ and $1 \le a_s \le A_{\max} < p$, hence $\gcd(a_s, p) = 1$ and
+$\varphi(a_s p) = s(p - 1) = j N \in \cV$. Because $N \notin \cS_2(k, M)$,
+there must exist some $j \in \cF$ and some $x \in \N$ with
+$\varphi(x) = j N = 2 j M_0$.
+
+Clearly $x \ge 1$; factor $x = 2^\varepsilon x_{\mathrm{odd}}$ with
+$\varepsilon = v_2(x)$ and $x_{\mathrm{odd}}$ odd, so
+$\varphi(2^\varepsilon) \varphi(x_{\mathrm{odd}}) = 2 j M_0$. Since $M_0$ is
+odd and $2 j \le 2 M < 2^{B+1}$, any $2^r \mid 2 j M_0$ satisfies
+$2^r \mid 2 j$ and hence $r \le B$. Setting
+$S = \{q \text{ prime} : q \mid x_{\mathrm{odd}}\}$, it follows from
+$2^{|S|} \mid \varphi(x_{\mathrm{odd}})$ that $|S| \le B$, and from
+$\varphi(2^\varepsilon) \mid 2 j M_0$ that $\varepsilon \le B + 1$.
+Furthermore, $S$ is nonempty: if $x_{\mathrm{odd}} = 1$, then
+$2 j M_0 = \varphi(2^\varepsilon)$ is a power of $2$, contradicting that
+$M_0 > 1$ is odd. Also $2 M_0 \le k(2 M_0) = p - 1 < 2^n$, so
+$2 j M_0 \le M \cdot 2^n$.
+
+\emph{Case A:} There exists $q \in S$ with $e = v_q(x_{\mathrm{odd}}) \ge 2$
+and $q^{e-1} > n^6$. Since $q \ge 3$ is an odd prime and
+$\varphi(q^e) = (q - 1) q^{e-1} \mid 2 j M_0$, write
+$2 j M_0 = (q - 1) q^{e-1} W$ with $W \ge 1$. Using $q \le 2(q - 1)$ gives
+$q^e W \le 2(2 j M_0) \le 2 M \cdot 2^n$, whence $3 \le q \le 2 M \cdot 2^n$,
+$2^e \le q^e \le 2 M \cdot 2^n \le 2^{2n}$ (so $2 \le e \le 2n$),
+$1 \le W \le \lfloor 2 M \cdot 2^n / q^e \rfloor$, and
+$p = k \bigl((q - 1) q^{e-1} W / j\bigr) + 1$. Thus $p$ lies in the explicit
+set $\mathrm{Bad}_{2, n}$ of all such values across $(j, q, e, W)$.
+
+\emph{Case B:} Every $q \in S$ satisfies $q^{v_q(x_{\mathrm{odd}}) - 1} \le
+n^6$. Put $q_{\max} = \max S$. First, $q_{\max} > 2^{\lfloor n/(2B) \rfloor}$:
+otherwise $\varphi(2^\varepsilon) \le 2^B$ and
+$\varphi(x_{\mathrm{odd}}) \le (2^{\lfloor n/(2B) \rfloor} n^6)^{|S|}
+\le n^{6B} 2^{B \lfloor n/(2B) \rfloor} \le n^{6B} 2^{\lfloor n/2 \rfloor}$,
+giving
+\[
+  \lfloor 2^{n-1} / k \rfloor \le 2 M_0 \le 2 j M_0
+  \le 2^B n^{6B} 2^{\lfloor n/2 \rfloor},
+\]
+contradicting our choice of $n_0$. Next, $v_{q_{\max}}(x_{\mathrm{odd}}) = 1$:
+if $v_{q_{\max}}(x_{\mathrm{odd}}) \ge 2$, then
+$q_{\max} \le q_{\max}^{v_{q_{\max}}(x_{\mathrm{odd}}) - 1} \le n^6
+\le 2^{\lfloor n/(2B) \rfloor}$, impossible. Moreover, $|S| \ge 2$: if
+$|S| = 1$, then $x_{\mathrm{odd}} = q_{\max}$ and
+$2 j M_0 = 2^a (q_{\max} - 1) = 2^{a+1} h$ for some $a \ge 0$ and
+$h = (q_{\max} - 1)/2$; then $2^a h = j M_0$ with $M_0$ odd implies
+$2^a \mid j$ and $a < 2^a \le M$, so $c = j/2^a \in \cC$, $h = c M_0$, and
+\[
+  k q_{\max} = k(2 c M_0 + 1) = c(2 k M_0) + k = c(p - 1) + k.
+\]
+Since $s_c \mid c(p - 1) + k = k q_{\max}$ and $s_c > 4 k > k$ is prime, we
+obtain $q_{\max} = s_c$, so $p - 1 \le c(p - 1) < k s_c \le k S_{\max}$ and
+$p \le k S_{\max} + 1$, contradicting $p > k S_{\max} + 1$.
+
+Thus $2 \le |S| \le B$, $v_{q_{\max}}(x_{\mathrm{odd}}) = 1$, and
+$q_{\max} > 2^{\lfloor n/(2B) \rfloor}$. Set
+$y_{\mathrm{odd}} = x_{\mathrm{odd}} / q_{\max}$ and
+$y = 2^\varepsilon y_{\mathrm{odd}} \ge 1$, so $x = y q_{\max}$ with
+$\gcd(y, q_{\max}) = 1$, and put $U = \varphi(y)$. Then
+$U(q_{\max} - 1) = 2 j M_0$, whence $U \le M \cdot 2^n$. The odd prime factors
+of $y$ are precisely $S \setminus \{q_{\max}\}$, of cardinality
+$|S| - 1 \in \{1, \dots, B - 1\}$; hence $y \le 2^B U \le 2^B M \cdot 2^n$,
+$v_2(y) = \varepsilon \le B + 1$, $U$ is even with $U \ge 2$ (as
+$|S \setminus \{q_{\max}\}| \ge 1$), and for every odd prime $q \mid y$ with
+$e_q = v_q(y) \ge 1$, we have $(q - 1) q^{e_q - 1} \mid U$, so
+$q^{e_q} \le 2(q - 1) q^{e_q - 1} \le 2 U \le 2 M \cdot 2^n \le 2^{2n}$,
+giving $q \le 2^{2n}$ and $e_q \le 2n$. Consequently
+$y \in \cY_n = \cY(B, n, 2^B M 2^n)$ and
+$U \in \cU_n = \{\varphi(y) : y \in \cY_n\} \cap 2 \Z_{\ge 1}$.
+
+Now write $U = 2 u$ ($u \ge 1$), so $u(q_{\max} - 1) = j M_0$. Set
+$g = \gcd(j, u) \ge 1$, $j' = j/g$, and $u' = u/g$; then $\gcd(j', u') = 1$ and
+$u'(q_{\max} - 1) = j' M_0$, so $u' \mid M_0$. Putting $w = M_0 / u' \ge 1$
+gives $M_0 = u' w$ (so $w$ is odd) and $q_{\max} - 1 = j' w$. Since
+$q_{\max} - 1$ is even and $w$ is odd, $j'$ is even; set $d = j'/2 \ge 1$ and
+$A = k u' \ge 1$. Crucially, $d \ne A$: if $d = k u'$, then
+$j = g j' = 2 g k u' = 2 k u = k U$, so $k \mid j$ and
+$j/k = U = \varphi(y) \in \cV$, contradicting $j \in \cF$. Moreover,
+$q_{\max} = 2 d w + 1$ and $p = 2 k M_0 + 1 = 2 A w + 1$ are both prime,
+$1 \le w \le \lfloor 2^n / (2 A) \rfloor$ (since $p \le 2^n$), and
+$w \ge \lfloor 2^{\lfloor n/(2B) \rfloor} / (2 M) \rfloor$ (since
+$2^{\lfloor n/(2B) \rfloor} \le q_{\max} - 1 = 2 d w \le 2 M w$). Hence $p$
+belongs to
+$\mathrm{Bad}_{3, n} = \bigcup_{j \in \cF} \bigcup_{U \in \cU_n} \cB_n(j, U)$,
+where $\cB_n(j, U)$ is the image under $w \mapsto 2 A w + 1$ of all
+$w \in \{1, \dots, \lfloor 2^n/(2 A) \rfloor\}$ with $2 d w + 1$ and
+$2 A w + 1$ prime whenever $d \ge 1$, $d \ne A$, and
+$\lfloor 2^{\lfloor n/(2B) \rfloor}/(2 M) \rfloor \le \lfloor 2^n/(2 A) \rfloor$
+(and $\cB_n(j, U) = \emptyset$ otherwise). Therefore
+$\mathrm{Bad}_n \subseteq \mathrm{Bad}_{2, n} \cup \mathrm{Bad}_{3, n}$.
+
+\smallskip
+\noindent\textbf{Step 2: Dyadic cardinality bound.}
+For $\mathrm{Bad}_{2, n}$, using $|\cF| \le M$ and Lemma~\ref{lem:high-pp}
+gives
+\[
+  |\mathrm{Bad}_{2, n}|
+  \le |\cF| \sum_{q=3}^{2 M 2^n}
+    \sum_{\substack{2 \le e \le 2n \\ q^{e-1} > n^6}}
+    \frac{2 M \cdot 2^n}{q^e}
+  \le 2 M^2 \cdot 2^n \cdot \frac{4}{n^2}
+  = \frac{8 M^2 \cdot 2^n}{n^2}.
+\]
+For each nonempty slice $\cB_n(j, U)$ in $\mathrm{Bad}_{3, n}$, set
+$m = \lfloor n/(20 B) \rfloor$ and $S = \lfloor 2^n / (2 A) \rfloor$. Because
+$n \ge 400 B$, we have $m \ge 20 \ge 4$ and $n < 20 B (m + 1) \le 21 B m$, so
+$1/m^2 \le (21 B)^2 / n^2$. Also
+$2^{7m} \le \lfloor 2^{\lfloor n/(2B) \rfloor}/(2 M) \rfloor \le S$ (in
+particular $S \ge 1$ and $2 A \le 2^n$, so $d \le M$, $A \le 2 k M 2^n$, and
+$d A |d - A| \le M (2 k M 2^n)^2 \le 2^{4n}$), and from
+$U = 2 g u' \le 2 M (k u') = 2 M A$ we obtain
+$S \le 2^n/(2 A) \le M \cdot 2^n / U$. Applying Theorem~\ref{thm:selberg}
+gives
+\[
+  |\cB_n(j, U)|
+  \le 1154 e^{26} \cdot \frac{S (\log n + 2)^8}{m^2}
+  \le 1154 e^{26} M (21 B)^2 \cdot \frac{2^n (\log n + 2)^8}{n^2}
+    \cdot \frac{1}{U}.
+\]
+Summing over $U \in \cU_n$ via
+$\sum_{U \in \cU_n} 1/U \le \sum_{y \in \cY_n} 1/\varphi(y)
+\le (B + 2)(56(\log n + 2))^B$ (Lemma~\ref{lem:smooth-tot}) and over
+$j \in \cF$ ($|\cF| \le M$) yields
+\[
+  |\mathrm{Bad}_n|
+  \le |\mathrm{Bad}_{2, n}| + |\mathrm{Bad}_{3, n}|
+  \le C_{k, M} \cdot \frac{2^n (\log n + 2)^{B+8}}{n^2}
+  \qquad (n \ge n_0),
+\]
+with the explicit constant
+$C_{k, M} = 8 M^2 + 1154 e^{26} M^2 (21 B)^2 (B + 2) 56^B$ (since
+$(\log n + 2)^{B+8} \ge 1$).
+
+\smallskip
+\noindent\textbf{Step 3: Reciprocal comparison.}
+For each $n \ge \max(1, n_0)$, every $p \in \mathrm{Bad}_n$ satisfies
+$p > 2^{n-1}$, so
+\[
+  \sum_{p \in \mathrm{Bad}_n} \frac{1}{p}
+  \le \frac{|\mathrm{Bad}_n|}{2^{n-1}}
+  \le 2 C_{k, M} \cdot \frac{(\log n + 2)^{B+8}}{n^2}.
+\]
+By Lemma~\ref{lem:harmonic}(4), adding the finite sum
+$\sum_{1 \le p \le 2^{n_0}} 1/p$ shows that $\sum_{p \text{ bad}} 1/p < \infty$.
+Suppose now that $\sum_{N \in \cS_2(k, M)} 1/N < \infty$. Every good prime $p$
+satisfies $p \equiv 2k + 1 \equiv 1 \pmod{k}$, so
+$N_p = (p - 1)/k \in \cS_2(k, M)$ uniquely determines $p = k N_p + 1$ and
+satisfies $0 < N_p \le p$, whence $1/p \le 1/N_p$. Thus
+$\sum_{p \text{ good}} 1/p \le \sum_{N \in \cS_2(k, M)} 1/N < \infty$.
+Combining bad and good primes implies
+$\sum_{p \equiv p_0 \pmod{D}} 1/p < \infty$, contradicting
+Proposition~\ref{prop:dirichlet}. Hence
+$\sum_{N \in \cS_2(k, M)} 1/N = +\infty$. By the inclusion
+$\cS_2(k, M) \subseteq \cS(k, M)$, we conclude that
+$\sum_{N \in \cS(k, M)} 1/N = +\infty$ and $\cS(k, M)$ is infinite.
+\end{proof}
+
+\subsection{Deduction of \texorpdfstring{Theorem~\ref{thm:even-div}, Corollary~\ref{cor:even-iff}, and Theorem~\ref{thm:odd}}{Theorem 1.4, Corollary 1.5, and Theorem 1.6}}\label{subsec:deductions}
+
+\begin{proof}[Proof of Theorem~\ref{thm:even-div} and Corollary~\ref{cor:even-iff}]
+Let $k > 1$ and take any $N \in \cS(k, k)$
+(\leandecl{nontotient\lu isLeast\lu of\lu spectrum}{4440}). Then $N > 0$ is
+even; applying~\eqref{eq:rigidity} at $j = 1 \in \{1, \dots, k\}$ shows
+$N \notin \cV$ (as $k \nmid 1$), so $N \in \cN_{\mathrm{ev}}$; applying it at
+$j = k$ shows $k N \in \cV$ (as $k \mid k$ and
+$k/k = 1 = \varphi(1) \in \cV$); and applying it to any $1 \le j < k$ shows
+$j N \notin \cV$ (as $k \nmid j$). Hence
+$\cS(k, k) \subseteq \cW_{\mathrm{ev}}(k)$, so Theorem~\ref{thm:spectrum} gives
+$\sum_{N \in \cW_{\mathrm{ev}}(k)} 1/N = +\infty$, implying that
+$\cW_{\mathrm{ev}}(k)$ is infinite and nonempty. Conversely, if
+$k = \min\{j \ge 1 : j N \in \cV\}$ for some $N \in \cN_{\mathrm{ev}}$, then
+$k \ge 1$ and $k \ne 1$ (since $1 \cdot N = N \notin \cV$), so $k > 1$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:odd}]
+Recall first (\leandecl{not\lu isTotientValue\lu of\lu odd\lu gt\lu one}{4491})
+that no odd integer $t > 1$ lies in $\cV$, since $\varphi(0) = 0$,
+$\varphi(1) = \varphi(2) = 1$, and $\varphi(m)$ is even for all $m \ge 3$.
+
+For necessity, suppose $N \in \cN_{\mathrm{odd}}$ and
+$k = \min\{j \ge 1 : j N \in \cV\}$. Then $k \ge 1$, and $N > 1$ because
+$1 = \varphi(1) \in \cV$. Hence $k N \ge N > 1$ and $k N \in \cV$; if $k$ were
+odd, $k N$ would be an odd integer greater than $1$ in $\cV$, impossible. Thus
+$k > 0$ and $k$ is even.
+
+For reciprocal divergence (and hence sufficiency), write $k = 2 r$ with
+$r \ge 1$ and consider any $N' \in \cS_2(r, r)$ with $N' > 2$. Since
+$N' \equiv 2 \pmod{4}$, the integer $N = N'/2$ is odd and satisfies $N > 1$, so
+$N \in \cN_{\mathrm{odd}}$. By $N' \in \cS(r, r)$ at $j = r$, we have
+$k N = 2 r N = r N' \in \cV$ (as $r/r = 1 = \varphi(1)$). For any
+$1 \le j < 2 r$: if $j$ is odd, then $j N \ge N > 1$ is odd and so
+$j N \notin \cV$; if $j = 2 j_1$ is even, then $1 \le j_1 < r$ (vacuous when
+$r = 1$) and $j N = j_1 N' \notin \cV$ because $r \nmid j_1$ and
+$N' \in \cS(r, r)$. Therefore $N \in \cW_{\mathrm{odd}}(k)$. The map
+$N' \mapsto N'/2$ on $\{N' \in \cS_2(r, r) : N' > 2\}$ is injective (since
+$N' = 2(N'/2)$) and satisfies $1/N' \le 1/(N'/2)$. If
+$\sum_{N \in \cW_{\mathrm{odd}}(k)} 1/N < \infty$, then
+$\sum_{N' \in \cS_2(r, r),\, N' > 2} 1/N' < \infty$; adding the at most one
+term with $N' \le 2$ gives $\sum_{N' \in \cS_2(r, r)} 1/N' < \infty$,
+contradicting Theorem~\ref{thm:spectrum} for $(r, r)$. Thus
+$\sum_{N \in \cW_{\mathrm{odd}}(k)} 1/N = +\infty$, and in particular
+$\cW_{\mathrm{odd}}(k)$ is infinite and nonempty.
+\end{proof}
+
+\section{Computational Illustrations, the OEIS A067005 Discrepancy, and Remarks}\label{sec:comp}
+
+\subsection{Minimal witnesses and empirical yield of the CRT progression}\label{subsec:tables}
+
+Table~\ref{tab:min-wit} lists, for $2 \le k \le 12$, the smallest even
+nontotient $N_{\min}(k) \in \cN_{\mathrm{ev}}$ with
+$\mu_\varphi(N_{\min}(k)) = k$, together with the smallest preimage $m$
+realizing $\varphi(m) = k N_{\min}(k)$, as well as the smallest odd nontotient
+witness $N_{\min}^{\mathrm{odd}}(2 r)$ for $1 \le r \le 6$. For each
+$2 \le r \le 6$, $N_{\min}(r) \equiv 2 \pmod{4}$ and
+$N_{\min}^{\mathrm{odd}}(2 r) = N_{\min}(r)/2$, directly mirroring the halving
+map in the proof of Theorem~\ref{thm:odd}, while
+$N_{\min}^{\mathrm{odd}}(2) = 3 = 6/2$ arises from $N' = 6 \in \cS_2(1, 1)$
+($2 \cdot 3 = 6 = \varphi(7)$).
+
+\begin{table}[htbp]
+\centering
+\caption{Minimal even nontotient witnesses $N_{\min}(k)$ ($2 \le k \le 12$,
+with $\varphi(m) = k N_{\min}(k)$) and minimal odd nontotient witnesses
+$N_{\min}^{\mathrm{odd}}(2r)$ ($1 \le r \le 6$).}\label{tab:min-wit}
+\begin{tabular}{rrrrrr}
+\toprule
+$k$ & $N_{\min}(k)$ & $k N_{\min}(k)$ & Least $m$ & $2r$ & $N_{\min}^{\mathrm{odd}}(2r)$ \\
+\midrule
+$2$  & $14$   & $28$    & $29$    & $2$  & $3$  \\
+$3$  & $34$   & $102$   & $103$   & $4$  & $7$  \\
+$4$  & $142$  & $568$   & $569$   & $6$  & $17$ \\
+$5$  & $38$   & $190$   & $191$   & $8$  & $71$ \\
+$6$  & $118$  & $708$   & $709$   & $10$ & $19$ \\
+$7$  & $334$  & $2338$  & $2339$  & $12$ & $59$ \\
+$8$  & $1514$ & $12112$ & $12113$ & ---  & ---  \\
+$9$  & $394$  & $3546$  & $3547$  & ---  & ---  \\
+$10$ & $2554$ & $25540$ & $25541$ & ---  & ---  \\
+$11$ & $1598$ & $17578$ & $17579$ & ---  & ---  \\
+$12$ & $454$  & $5448$  & $5449$  & ---  & ---  \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:crt} illustrates the explicit Chinese Remainder Theorem
+progression $p \equiv p_0 \pmod{D_k}$ of Lemma~\ref{lem:crt} for
+$M = k \in \{2, 3, 4, 5, 6\}$ (where $\cC = \{1, \dots, k - 1\}$), choosing
+$s_1 < \cdots < s_{k-1}$ to be the smallest $k - 1$ primes strictly exceeding
+$4 k$. Because the bad primes have relative density $0$ inside the progression,
+a substantial majority of the first $25$ primes in $p \equiv p_0 \pmod{D_k}$
+already yield genuine witnesses $N = (p - 1)/k \in \cW_{\mathrm{ev}}(k)$; for
+$k = 6$, the minimal positive residue $p_0 = 1155312493$ itself is prime and
+immediately produces $N = 192552082$.
+
+\begin{table}[htbp]
+\centering
+\caption{First witnesses and good-prime frequency among the first $25$ primes
+in the CRT progression $p \equiv p_0 \pmod{D_k}$ of Lemma~\ref{lem:crt} for
+$2 \le k \le 6$.}\label{tab:crt}
+\small
+\begin{tabular}{rlrrrrr}
+\toprule
+$k$ & Primes $s_c$ & $D_k$ & $p_0$ & First good $p$ & $N = (p - 1)/k$ & Good / $25$ \\
+\midrule
+$2$ & $11$                 & $88$         & $21$         & $197$        & $98$        & $24 / 25$ \\
+$3$ & $13, 17$             & $2652$       & $739$        & $6043$       & $2014$      & $17 / 25$ \\
+$4$ & $17, 19, 23$         & $118864$     & $41001$      & $1705097$    & $426274$    & $16 / 25$ \\
+$5$ & $23, 29, 31, 37$     & $15300980$   & $12811111$   & $380034631$  & $76006926$  & $16 / 25$ \\
+$6$ & $29, 31, 37, 41, 43$ & $1407424056$ & $1155312493$ & $1155312493$ & $192552082$ & $19 / 25$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Remarks and open problems}\label{subsec:remarks}
+
+\begin{remark}[Counterexample to a formula posted on OEIS A302495]\label{rem:marcus}
+The formula field of OEIS A302495~\cite{Ru18} records the identity
+$a(n) = \mathrm{A067005}(\mathrm{A005277}(n))$ (posted July~25, 2018), where
+$\mathrm{A061026}(N) = \min\{m \ge 1 : N \mid \varphi(m)\}$ and
+$\mathrm{A067005}(N) = \varphi(\mathrm{A061026}(N))/N$. Since $\varphi$ is not
+monotone, minimizing the \emph{argument} $m$ subject to $N \mid \varphi(m)$
+need not minimize the \emph{quotient} $\varphi(m)/N$: the two sequences agree
+for $1 \le n \le 80$ but diverge at $n = 81$, where
+$N_{81} = 436 = 2^2 \cdot 109 \in \cN_{\mathrm{ev}}$. Indeed, none of
+$436, 872, 1308, 1744$ belongs to $\cV$, whereas $m = 3273 = 3 \cdot 1091$
+(with $1091$ prime) satisfies
+\[
+  \varphi(3273) = 2 \cdot 1090 = 2180 = 5 \cdot 436,
+\]
+so $a(81) = \mu_\varphi(436) = 5$ (matching the data of~\cite{Ru18}); on the
+other hand, the least positive integer $m$ with $436 \mid \varphi(m)$ is the
+prime $m_0 = 2617 < 3273$, which has $\varphi(2617) = 2616 = 6 \cdot 436$ and
+hence $\mathrm{A067005}(436) = 6 \ne 5$. The next discrepancy occurs at
+$n = 87$, $N_{87} = 472 = 2^3 \cdot 59$, where $a(87) = 3$ via
+$\varphi(2127) = \varphi(3 \cdot 709) = 1416 = 3 \cdot 472$ while
+$\mathrm{A061026}(472) = 1889$ gives $\mathrm{A067005}(472) = 4$. In general
+one always has the inequality
+$a(n) \le \mathrm{A067005}(\mathrm{A005277}(n))$, which can be strict.
+\end{remark}
+
+\begin{remark}[Initial-segment rigidity examples and density inside the progression]\label{rem:density}
+For $M = 6$, the minimal witnesses in $\cS(k, 6)$ for $k = 1, 2, 3$ already
+satisfy $N \equiv 2 \pmod{4}$:
+\begin{itemize}[leftmargin=2em]
+  \item $N = 58 \in \cS_2(1, 6)$ has
+    $\{j \in \{1, \dots, 6\} : 58 j \in \cV\} = \{1, 2, 4, 6\}$ (realized by
+    $m = 59, 177, 233, 349$, while $174, 290 \notin \cV$);
+  \item $N = 134 \in \cS_2(2, 6)$ has
+    $\{j \in \{1, \dots, 6\} : 134 j \in \cV\} = \{2, 4\}$ (realized by
+    $m = 269, 807$, while $134, 402, 670, 804 \notin \cV$; in particular
+    $6 N = 3(2 N) \notin \cV$ because $6/2 = 3 \notin \cV$);
+  \item $N = 94 \in \cS_2(3, 6)$ has
+    $\{j \in \{1, \dots, 6\} : 94 j \in \cV\} = \{3, 6\}$ (realized by
+    $m = 283, 849$, while $94, 188, 376, 470 \notin \cV$).
+\end{itemize}
+Moreover, if one invokes the prime number theorem in arithmetic progressions
+$\pi(x; D, p_0) \sim x / (\varphi(D) \log x)$ in place of
+Proposition~\ref{prop:dirichlet}, Step~2 of the proof of
+Theorem~\ref{thm:spectrum} immediately upgrades to an asymptotic counting lower
+bound of order $x / \log x$: since
+$|\mathrm{Bad}_n| = O_{k, M}(2^n (\log n)^{B+8} / n^2)$, almost every prime in
+$p \equiv p_0 \pmod{D}$ is good, yielding
+\[
+  \bigl|\cS_2(k, M) \cap [1, x]\bigr|
+  \ge \left(\frac{k}{\varphi(D)} + o_{k, M}(1)\right) \frac{x}{\log x}
+  \qquad (x \to \infty).
+\]
+Our formalization deliberately uses Proposition~\ref{prop:dirichlet} instead so
+that the entire argument avoids zero-free regions for Dirichlet $L$-functions
+and the prime number theorem in arithmetic progressions, resting solely on
+nonvanishing at $s = 1$.
+\end{remark}
+
+\begin{remark}[Open quantitative questions]\label{rem:open}
+While Remark~\ref{rem:density} gives
+$|\cW_{\mathrm{ev}}(k) \cap [1, x]| \gg_k x / \log x$, determining whether each
+level set $\cW_{\mathrm{ev}}(k)$ has a positive natural density (or relative
+density $o(1)$ as $x \to \infty$) and determining the precise growth rate of
+the minimal witness $N_{\min}(k)$ as $k \to \infty$ (from the primorial growth
+of $D_k = 4 k \prod_{c=1}^{k-1} s_c = \exp((1 + o(1)) k \log k)$ combined with
+Linnik's theorem one obtains an unconditional bound
+$N_{\min}(k) \le \exp(O(k \log k))$, whereas Table~\ref{tab:min-wit} suggests
+much slower growth) remain natural open problems.
+\end{remark}
+
+\section{Formalization in Lean 4}\label{sec:lean}
+
+All results of this paper---Definition~\ref{def:main},
+Theorems~\ref{thm:spectrum}, \ref{thm:even-div}, and~\ref{thm:odd},
+Corollary~\ref{cor:even-iff}, and every intermediate lemma of
+Sections~\ref{sec:elem}--\ref{sec:rigidity}---are formally verified in Lean~4
+(\code{v4.35.0-rc2}) in the single self-contained module
+\code{OeisA302495.lean} (4,641 lines, namespace \code{OeisA302495}), depending
+on only four Mathlib modules:
+\begin{itemize}[leftmargin=2em]
+  \item \code{Mathlib.Data.Nat.Totient} (Euler's totient function
+    \code{Nat.totient} and multiplicativity),
+  \item \code{Mathlib.Topology.Algebra.InfiniteSum.Real} (\code{Summable} over
+    $\R$ and the partial-sum criterion
+    \code{summable\lu of\lu sum\lu range\lu le}),
+  \item \code{Mathlib.NumberTheory.LSeries.PrimesInAP} (the $s = 1^+$ lower
+    bound for the Dirichlet $L$-series of $\Lambda$ in a coprime residue class
+    and summability of the non-prime contribution),
+  \item \code{Mathlib.NumberTheory.Primorial} (Chebyshev's elementary estimate
+    \code{primorial\lu le\lu four\lu pow}).
+\end{itemize}
+No sieve library, prime number theorem, measure theory, or integration is
+imported: the discrete harmonic averaging in Proposition~\ref{prop:dirichlet}
+and the two-dimensional Selberg sieve in Section~\ref{sec:selberg} are
+constructed entirely from first principles with explicit constants. All $82$
+auxiliary definitions and lemmas are marked \code{private}, and the eight
+exported theorems are verified via \code{\#print axioms} (at lines 4587, 4594,
+4601, 4608, 4615, 4622, 4631, and 4638) to depend solely on the three standard
+axioms \code{propext}, \code{Classical.choice}, and \code{Quot.sound}, with zero
+\code{sorry}, zero \code{decide} or \code{native\lu decide}, zero custom axioms,
+and default elaboration limits throughout.
+
+Table~\ref{tab:pub-decls} lists the correspondence between the definitions and
+theorems of this paper and the public declarations of \code{OeisA302495}, and
+Table~\ref{tab:structure} records the structural breakdown and declaration
+counts of \code{OeisA302495.lean}.
+
+\begin{table}[htbp]
+\centering
+\caption{Public definitions and theorems in namespace
+\code{OeisA302495}.}\label{tab:pub-decls}
+\footnotesize
+\begin{tabular}{lllr}
+\toprule
+Paper result & Lean 4 declaration & Kind & Line \\
+\midrule
+Definition~\ref{def:main}(1) & \code{IsNontotient} & \code{def} & 56 \\
+Definition~\ref{def:main}(2) & \code{IsTotientValue} & \code{def} & 60 \\
+Definition~\ref{def:main}(3) & \code{HasTotientMultiplierSpectrum} & \code{def} & 65 \\
+Theorem~\ref{thm:spectrum} (div.) & \code{not\lu summable\lu inv\lu totientMultiplierSpectrum} & \code{theorem} & 4427 \\
+Theorem~\ref{thm:spectrum} (inf.) & \code{infinite\lu totientMultiplierSpectrum} & \code{theorem} & 4434 \\
+Theorem~\ref{thm:even-div} (div.) & \code{not\lu summable\lu inv\lu nontotients\lu least\lu totient\lu mul} & \code{theorem} & 4458 \\
+Theorem~\ref{thm:even-div} (inf.) & \code{infinite\lu nontotients\lu least\lu totient\lu mul} & \code{theorem} & 4466 \\
+Corollary~\ref{cor:even-iff} (conj.) & \code{oeis\lu a302495} & \code{theorem} & 4476 \\
+Corollary~\ref{cor:even-iff} (iff) & \code{exists\lu nontotient\lu least\lu totient\lu mul\lu iff} & \code{theorem} & 4482 \\
+Theorem~\ref{thm:odd} (odd div.) & \code{not\lu summable\lu inv\lu odd\lu nontotients\lu least\lu totient\lu mul} & \code{theorem} & 4501 \\
+Theorem~\ref{thm:odd} (odd iff) & \code{exists\lu odd\lu nontotient\lu least\lu totient\lu mul\lu iff} & \code{theorem} & 4560 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Module breakdown and declaration counts of
+\code{OeisA302495.lean}.}\label{tab:structure}
+\small
+\begin{tabular}{lrrrl}
+\toprule
+Lines & Pub. & Priv. & Total & Contents \\
+\midrule
+1--68      & 3  & 0  & 3  & Header, imports, Definition~\ref{def:main} \\
+69--504    & 0  & 14 & 14 & Harmonic and Chebyshev bounds (Lemmas~\ref{lem:harmonic}--\ref{lem:mertens}) \\
+505--757   & 0  & 2  & 2  & Dirichlet reciprocal divergence (Proposition~\ref{prop:dirichlet}) \\
+758--1713  & 0  & 30 & 30 & Admissible moduli and raw Selberg sieve (Proposition~\ref{prop:selberg-raw}) \\
+1714--2321 & 0  & 11 & 11 & Divisor bounds, $G$ lower bound, Theorem~\ref{thm:selberg} \\
+2322--2902 & 0  & 4  & 4  & Prime-power and totient sums (Lemmas~\ref{lem:high-pp}--\ref{lem:smooth-tot}) \\
+2903--4421 & 0  & 19 & 19 & CRT progression (Lemma~\ref{lem:crt}) and dyadic bad-prime proof \\
+4422--4579 & 8  & 2  & 10 & Theorems~\ref{thm:spectrum}, \ref{thm:even-div}, \ref{thm:odd} and Corollary~\ref{cor:even-iff} \\
+4580--4641 & 0  & 0  & 0  & Kernel axiom checks (\code{\#print axioms}) \\
+\midrule
+Total      & 11 & 82 & 93 & Complete \code{OeisA302495} formalization \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{thebibliography}{99}
+
+\bibitem{BFLPS05}
+W.~D. Banks, K.~Ford, F.~Luca, F.~Pappalardi, and I.~E. Shparlinski,
+\emph{Values of the Euler function in various sequences},
+Monatsh. Math. \textbf{146} (2005), no.~1, 1--19,
+\texttt{doi:10.1007/s00605-005-0302-7}.
+
+\bibitem{BS95}
+J.~Browkin and A.~Schinzel,
+\emph{On integers not of the form $n - \varphi(n)$},
+Colloq. Math. \textbf{68} (1995), no.~1, 55--58,
+\texttt{doi:10.4064/cm-68-1-55-58}.
+
+\bibitem{De14}
+C.~Defant,
+\emph{On Schemmel nontotient numbers},
+preprint (2014), \texttt{arXiv:1412.3089}.
+
+\bibitem{Di37}
+P.~G.~L. Dirichlet,
+\emph{Beweis des Satzes, dass jede unbegrenzte arithmetische Progression, deren
+erstes Glied und Differenz ganze Zahlen ohne gemeinschaftlichen Factor sind,
+unendlich viele Primzahlen enth\"alt},
+Abh. K\"onigl. Preu\ss. Akad. Wiss. Berlin (1837), 45--81.
+
+\bibitem{Er35}
+P.~Erd\H{o}s,
+\emph{On the normal number of prime factors of $p - 1$ and some related
+problems concerning Euler's $\varphi$-function},
+Quart. J. Math. Oxford Ser. \textbf{6} (1935), no.~1, 205--213,
+\texttt{doi:10.1093/qmath/os-6.1.205}.
+
+\bibitem{Er58}
+P.~Erd\H{o}s,
+\emph{Some remarks on Euler's $\varphi$ function},
+Acta Arith. \textbf{4} (1958), no.~1, 10--19,
+\texttt{doi:10.4064/aa-4-1-10-19}.
+
+\bibitem{FL00}
+A.~Flammenkamp and F.~Luca,
+\emph{Infinite families of noncototients},
+Colloq. Math. \textbf{86} (2000), no.~1, 37--41,
+\texttt{doi:10.4064/cm-86-1-37-41}.
+
+\bibitem{Fo98a}
+K.~Ford,
+\emph{The distribution of totients},
+Electron. Res. Announc. Amer. Math. Soc. \textbf{4} (1998), no.~5, 27--34,
+\texttt{doi:10.1090/S1079-6762-98-00043-2}.
+
+\bibitem{Fo98b}
+K.~Ford,
+\emph{The distribution of totients},
+Ramanujan J. \textbf{2} (1998), no.~1--2, 67--151,
+\texttt{doi:10.1023/A:1009761909132}.
+
+\bibitem{Fo99}
+K.~Ford,
+\emph{The number of solutions of $\varphi(x) = m$},
+Ann. of Math. (2) \textbf{150} (1999), no.~1, 283--311,
+\texttt{doi:10.2307/\allowbreak 121103}.
+
+\bibitem{Pi29}
+S.~S. Pillai,
+\emph{On some functions connected with $\varphi(n)$},
+Bull. Amer. Math. Soc. \textbf{35} (1929), no.~6, 832--836,
+\texttt{doi:10.1090/S0002-9904-1929-04799-2}.
+
+\bibitem{Po19}
+P.~Pollack,
+\emph{Popular subsets for Euler's $\varphi$-function},
+Math. Ann. \textbf{374} (2019), no.~1--2, 253--271,
+\texttt{doi:10.1007/\allowbreak s00208-018-01802-3}.
+
+\bibitem{Ru18}
+T.~Rush,
+\emph{Sequence A302495: $a(n)$ is the least $k$ such that
+$k \cdot \mathrm{A005277}(n)$ is a term of $\mathrm{A002202}$},
+The On-Line Encyclopedia of Integer Sequences, OEIS Foundation Inc., 2018
+(proposed June~10, 2018; published August~4, 2018),
+\url{https://oeis.org/A302495}.
+
+\bibitem{SC04}
+J.~S\'andor and B.~Crstici,
+\emph{Handbook of Number Theory II},
+Kluwer Academic Publishers, Dordrecht, 2004,
+\texttt{doi:10.1007/1-4020-2547-5}.
+
+\bibitem{Sc56}
+A.~Schinzel,
+\emph{Sur l'\'equation $\varphi(x) = m$},
+Elem. Math. \textbf{11} (1956), no.~4, 75--78.
+
+\bibitem{Se47}
+A.~Selberg,
+\emph{On an elementary method in the theory of primes},
+Norske Vid. Selsk. Forh. Trondhjem \textbf{19} (1947), no.~18, 64--67.
+
+\bibitem{Zh93}
+M.-Z. Zhang,
+\emph{On nontotients},
+J. Number Theory \textbf{43} (1993), no.~2, 168--172,
+\texttt{doi:10.1006/jnth.1993.1014}.
+
+\end{thebibliography}
+
+\end{document}
